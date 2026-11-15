@@ -7,16 +7,17 @@ import win32gui
 import win32process
 
 from ok import Box
-from ok.task.exceptions import TaskDisabledException, WaitFailedException
-from src.task.DailyTask import DailyTask, DAILY_PROGRESS_INSPECTION_ONLY, DAILY_PROGRESS_INSPECTION_ACCOUNT, DAILY_REWARD_STATUS_INSPECTION_ONLY, BATTLE_PASS_STATUS_INSPECTION_ONLY
+from ok.task.exceptions import WaitFailedException
+from src.task.DailyTask import DailyTask
 from src.task.WWOneTimeTask import WWOneTimeTask
 from src.task.BaseCombatTask import BaseCombatTask
 from src.task.BaseWWTask import LOGIN_TEXTS
 from src.task.MouseResetTask import MouseResetTask
-from src.task.StaminaBudget import CURRENT_STATE_INSPECTION
+from src.task.task_icons import task_icon
 
 account_pattern = re.compile(r'\*\*\*\*')
-SAVED_ACCOUNTS = 'Saved Accounts'
+PER_ACCOUNT_CONFIGURATION = 'Per-account Configuration'
+ACCOUNT_CONFIGURATION = 'Account Configuration'
 
 CB_GETCOUNT, CB_GETCURSEL, CB_GETLBTEXT, CB_GETLBTEXTLEN, CB_SETCURSEL = 0x146, 0x147, 0x148, 0x149, 0x14E
 CBN_SELCHANGE = 1
@@ -26,35 +27,9 @@ _SendMessageW.restype = ctypes.c_ssize_t
 
 
 def normalize_account_name(account):
-    # The selected native/OCR label is identity evidence, not an OCR suggestion.
-    # Preserve it byte-for-byte; no case, digit or domain-spelling aliases.
-    return account if isinstance(account, str) else None
-
-
-def ambiguous_account_key(account):
-    # Conservative rejection only. Never use this key to select or confirm identity.
-    return account.lower().replace('0', 'o').replace('.con', '.com').casefold()
-
-
-def configured_accounts(config):
-    """Keep the user's order; missing or ambiguous scope must not run a client."""
-    accounts = config.get(SAVED_ACCOUNTS)
-    if not isinstance(accounts, list) or not accounts:
-        raise ValueError('account_selection_required: configure an ordered Saved Accounts list')
-    seen = set()
-    for account in accounts:
-        if (not isinstance(account, str) or not account.strip() or account != account.strip()
-                or any(ord(char) < 32 for char in account)):
-            raise ValueError('account_selection_invalid: saved account labels must be nonempty strings')
-        key = ambiguous_account_key(account)
-        if key in seen:
-            raise ValueError('account_selection_ambiguous: saved account labels collide')
-        seen.add(key)
-    return tuple(accounts)
-
-
-def next_requested_account(task):
-    return next((name for name in task._requested_accounts if not task._is_done(name)), None)
+    if not account:
+        return account
+    return account.lower().replace('0', 'o').replace('.con', '.com')
 
 
 def find_login_combo(game_hwnd):
@@ -107,13 +82,22 @@ class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = "👥 Multi Account Daily Task"
+        self.icon = task_icon('multi-account')
+        self.group_name = 'Multi-account'
+        self.group_icon = task_icon('multi-account')
         self.description = "Automatically switch accounts and run Daily Task for each account"
-        self.default_config = {SAVED_ACCOUNTS: []}
-        self.config_description = {
-            SAVED_ACCOUNTS: 'Saved-login labels in execution order. Daily mode requires a nonempty '
-                            'list and never runs other accounts. This is a selection, not identity evidence.'
-        }
         self.add_exit_after_config()
+        self.default_config[PER_ACCOUNT_CONFIGURATION] = False
+        self.config_description.update({
+            PER_ACCOUNT_CONFIGURATION: 'Configure tasks separately for each account. When disabled, run the original multi-account daily task.',
+            ACCOUNT_CONFIGURATION: 'Edit account order, enabled accounts, tasks and task settings.',
+        })
+        self.config_type.update({
+            PER_ACCOUNT_CONFIGURATION: {'sub_configs': {True: [ACCOUNT_CONFIGURATION]}},
+            ACCOUNT_CONFIGURATION: {
+                'type': 'button', 'text': 'Configure Accounts', 'callback': self.configure_accounts,
+            },
+        })
         self.done_set = set()
         self.all_accounts = set()
         self.support_schedule_task = True
@@ -127,189 +111,42 @@ class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
         return normalize_account_name(account) in self.done_set
 
     def _same_account(self, left, right):
-        return isinstance(left, str) and bool(left) and isinstance(right, str) and left == right
+        return normalize_account_name(left) == normalize_account_name(right)
 
     def run(self):
+        if self.config.get(PER_ACCOUNT_CONFIGURATION, False):
+            # Import lazily: the configured runner inherits the shared login helpers.
+            from src.task.MultiAccountConfigTask import MultiAccountConfigTask
+            return self.run_task_by_class(MultiAccountConfigTask)
+        WWOneTimeTask.run(self)
         self.done_set.clear()
         self.all_accounts.clear()
 
-        daily_config = self.get_task_by_class(DailyTask).config
-        modes = [daily_config.get(mode, False) for mode in (
-            DAILY_PROGRESS_INSPECTION_ONLY, DAILY_REWARD_STATUS_INSPECTION_ONLY, BATTLE_PASS_STATUS_INSPECTION_ONLY,
-            CURRENT_STATE_INSPECTION)]
-        if any(type(mode) is not bool for mode in modes) or sum(modes) > 1:
-            raise ValueError('inspection_mode_invalid: choose exactly one boolean inspection mode')
-        inspection_only = any(modes)
-        # Login/entry occurs on this task before DailyTask runs. Carry the same
-        # no-reward policy across that boundary; never claim to reach inspection.
-        self.readonly_inspection = inspection_only
-        inspection_account = daily_config.get(DAILY_PROGRESS_INSPECTION_ACCOUNT, '') if inspection_only else ''
-        self._requested_accounts = configured_accounts(
-            {SAVED_ACCOUNTS: [inspection_account]} if inspection_only else self.config)
-        WWOneTimeTask.run(self)
-        # Inspection uses the same exact saved-account selection as daily mode.
-        # Never auto-login an unknown client or enumerate other accounts first.
-        self._prepare_first_account_login()
+        self.run_task_by_class(DailyTask)
+        self.ensure_main(time_out=100)
+        self._switch_to_login()
+        detected = self._detect_current_account_from_login()
+        self._mark_done(detected)
 
         self.info_set('Completed', self.done_set)
 
         while next_account := self._select_and_login_account():
-            if self._requested_accounts is not None:
-                expected = next_requested_account(self)
-                if not expected or not self._same_account(next_account, expected):
-                    raise WaitFailedException('account_selection_unconfirmed: refusing to start DailyTask')
             self.info_set('Completed', self.done_set)
             self.run_task_by_class(DailyTask)
             self._mark_done(next_account)
-            if inspection_account:
-                return
             self.ensure_main(time_out=100)
             self._switch_to_login()
 
-        if inspection_account:
-            raise Exception('Requested saved account was not found for daily inspection')
-        if self._requested_accounts is not None and next_requested_account(self):
-            raise WaitFailedException('account_not_available: requested saved account was not confirmed')
+    def configure_accounts(self):
+        # Config button callbacks run on the Qt thread; game work stays in run().
+        from PySide6.QtWidgets import QApplication
+        from src.gui.MultiAccountConfigDialog import MultiAccountConfigDialog
 
-    def _prepare_first_account_login(self):
-        # Do not auto-login an unknown current client just to identify it later.
-        # A cold CN client can stop at the title page with no account picker.
-        # Open only the recognized account control, never its Connect button.
-        title_opened = False
-        logout_confirmed = False
-        login_opened = False
-
-        def ready():
-            nonlocal title_opened, logout_confirmed, login_opened
-            if self._login_combo() or self.do_find_account_drop_down():
-                return 'login'
-            if self.in_team_and_world():
-                return 'world'
-            if title_opened and not logout_confirmed and self._title_logout_confirmation():
-                self.sleep(0.5)
-                self.next_frame()
-                if self._login_combo() or self.do_find_account_drop_down():
-                    return 'login'
-                if confirmation := self._title_logout_confirmation():
-                    # A failed or uncertain click must never be retried. The
-                    # original login deadline still bounds the next transition.
-                    logout_confirmed = True
-                    self.log_info('Confirming recognized title-page logout once; saved-account selection still required')
-                    self.click(confirmation, after_sleep=0.5)
-                return None
-            if not login_opened and self._title_logged_out_login_entry():
-                self.sleep(0.5)
-                self.next_frame()
-                if self._login_combo() or self.do_find_account_drop_down():
-                    return 'login'
-                if self.in_team_and_world():
-                    return 'world'
-                if entry := self._title_logged_out_login_entry():
-                    # Opening the picker does not confirm or select an account.
-                    # Set before clicking so an uncertain result is never retried.
-                    login_opened = True
-                    self.log_info('Opening recognized logged-out title login once; saved-account selection still required')
-                    self.click(entry, after_sleep=0.5)
-                return None
-            if not title_opened and self._title_account_entry():
-                self.sleep(0.5)
-                self.next_frame()
-                if self._login_combo() or self.do_find_account_drop_down():
-                    return 'login'
-                if self.in_team_and_world():
-                    return 'world'
-                if entry := self._title_account_entry():
-                    title_opened = True
-                    self.log_info('Opening recognized title-page account list; no login or daily action')
-                    self.click(entry, after_sleep=0.5)
-            return None
-        state = self.wait_until(ready, time_out=100, raise_if_not_found=False)
-        if state == 'world':
-            self.ensure_main(time_out=100)
-            self._switch_to_login()
-        elif state != 'login':
-            raise WaitFailedException('account_login_screen_unavailable: saved-account list or world not recognized within 100 seconds; no daily actions started')
-
-    def _title_account_entry(self):
-        # Qualify the exact source frame with both the native icon template and
-        # the visible CN title anchors. An overlaid credential/verification form
-        # must not be dismissed even if its title background remains visible.
-        entry = self.find_one('switch_account', vertical_variance=0.1, threshold=0.8)
-        if not entry:
-            return None
-        texts = self.ocr()
-        if self.find_boxes(texts, match=re.compile(r'^确认(?:登出|退出)(?:账号[?？])?$')):
-            return None  # Never click the title control through an existing modal.
-        if self.find_boxes(texts, match=re.compile(
-                r'密码|密碼|验证码|驗證碼|验证|驗證|手机号|手機號|短信|电子邮箱|電子郵箱|'
-                r'password|verification|captcha|one.time.code', re.IGNORECASE)):
-            return None
-        connect = self.find_boxes(texts, boundary=self.box_of_screen(0.30, 0.90, 0.70, 0.99),
-                                  match=re.compile(r'^点击连接$'))
-        account = self.find_boxes(texts, boundary=self.box_of_screen(0.90, 0.40, 1.0, 0.65),
-                                  match=re.compile(r'^账号$'))
-        return entry if len(connect or []) == 1 and len(account or []) == 1 else None
-
-    def _title_logout_confirmation(self):
-        # Only the observed CN account-logout modal is eligible. This predicate
-        # is acted on solely after this invocation opened the title account menu.
-        texts = self.ocr()
-        if self.find_boxes(texts, match=re.compile(
-                r'密码|密碼|验证码|驗證碼|验证|驗證|手机号|手機號|短信|电子邮箱|電子郵箱|'
-                r'支付|付款|购买|購買|充值|授权|授權|password|verification|captcha|one.time.code',
-                re.IGNORECASE)):
-            return None
-        anchors = (
-            (r'^提示$', (0.20, 0.27, 0.38, 0.40)),
-            (r'^确认登出账号[?？]$', (0.30, 0.40, 0.70, 0.55)),
-            (r'^取消$', (0.25, 0.55, 0.45, 0.70)),
-            (r'^确认登出$', (0.55, 0.55, 0.75, 0.70)),
-        )
-        matched = []
-        for text, bounds in anchors:
-            hits = self.find_boxes(texts, match=re.compile(text))
-            if len(hits or []) != 1 or getattr(hits[0], 'confidence', 0) < 0.8:
-                return None
-            if not self.find_boxes(hits, boundary=self.box_of_screen(*bounds)):
-                return None
-            matched.append(hits[0])
-        return matched[-1]
-
-    def _title_logged_out_login_entry(self):
-        # The observed CN logged-out page has right-side Exit/Login/Settings.
-        # Qualify all three from one frame; never click through an account form
-        # or modal, and never use the logged-in title's Connect action.
-        texts = self.ocr()
-        anchors = (
-            (r'^退出$', (0.90, 0.15, 1.0, 0.23)),
-            (r'^登入$', (0.90, 0.27, 1.0, 0.36)),
-            (r'^设置$', (0.90, 0.39, 1.0, 0.48)),
-        )
-        matched = []
-        for text, bounds in anchors:
-            hits = self.find_boxes(texts, match=re.compile(text))
-            if len(hits or []) != 1 or not 0.8 <= getattr(hits[0], 'confidence', 0) <= 1.0:
-                return None
-            if not self.find_boxes(hits, boundary=self.box_of_screen(*bounds)):
-                return None
-            matched.append(hits[0])
-        # Known title labels may accompany the three controls. Any other OCR
-        # text, including an unfamiliar challenge or error, blocks the click.
-        # Match both text and location; do not guess from a modal keyword list.
-        static_labels = (
-            (r'^(?:[鸣呜]潮|WUTHERING\s*WAVES)$', (0.0, 0.0, 0.14, 0.13)),
-            (r'^G$', (0.93, 0.13, 0.97, 0.18)),
-            (r'^CN_Windows_Product_[0-9._]+(?:\s*\*\s*HD)?$', (0.45, 0.0, 1.0, 0.10)),
-            (r'^(?:16\+|CADPA|适龄提示|登录状态[：:]\s*0)$', (0.90, 0.86, 1.0, 1.0)),
-        )
-        for box in texts:
-            if any(box is control for control in matched):
-                continue
-            if not any(self.find_boxes([box], match=re.compile(text),
-                                       boundary=self.box_of_screen(*bounds))
-                       for text, bounds in static_labels):
-                return None
-        return matched[1]
+        dialog = MultiAccountConfigDialog(QApplication.activeWindow(), self)
+        try:
+            dialog.exec()
+        finally:
+            dialog.deleteLater()
 
     def _click_center_offset(self, offset_x, offset_y, after_sleep=0.5):
         h, w = self.frame.shape[:2]
@@ -336,23 +173,13 @@ class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
         for name in accounts:
             self.all_accounts.add(normalize_account_name(name))
         self.info_set('All Accounts', self.all_accounts)
-        requested = getattr(self, '_requested_accounts', None)
-        target = next_requested_account(self) if requested is not None else None
-        if requested is not None and target is None:
-            return None
-        if target is not None and sum(ambiguous_account_key(name) == ambiguous_account_key(target) for name in accounts) > 1:
-            raise WaitFailedException('account_selection_ambiguous: multiple saved entries match the requested account')
         for index, name in enumerate(accounts):
             if self._is_done(name):
                 continue
-            if target is not None and not self._same_account(name, target):
-                continue
             if not select_combo_item(combo, index):
-                raise WaitFailedException('account_selection_unconfirmed: saved selection did not stick')
+                raise Exception(self.tr('Failed to switch account'))
             self.log_info(self.tr('Confirmed selected account: {account}').format(account=name))
             return name
-        if target is not None:
-            raise WaitFailedException('account_not_available: requested account is not in the saved login list')
         return None
 
     def _detect_current_account_from_login(self):
@@ -360,37 +187,26 @@ class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
             if account := combo_selected_item(combo):
                 self.log_info(self.tr('Current account: {account}').format(account=account))
                 return account
-        # An arbitrary OCR match from an open list is not a selected account.
-        if account := self.do_find_account_drop_down():
-            self.log_info(self.tr('Current account: {account}').format(account=account))
-            return account.name
+        texts = self.ocr(match=account_pattern)
+        if texts:
+            self.log_info(self.tr('Current account: {account}').format(account=texts[0]))
+            return texts[0].name
         return None
 
     def _click_account_in_list(self):
         accounts = self.ocr(match=account_pattern)
         next_account = None
-        requested = getattr(self, '_requested_accounts', None)
-        target = next_requested_account(self) if requested is not None else None
-        if requested is not None and target is None:
-            return None
-        # Identical masked text at different rows can still mean different
-        # accounts. Without physical-row proof, do not deduplicate OCR boxes.
-        if target is not None and sum(ambiguous_account_key(box.name) == ambiguous_account_key(target) for box in accounts) > 1:
-            raise WaitFailedException('account_selection_ambiguous: multiple OCR labels match the requested account')
         # self.screenshot('_click_account_in_list')
         for account in accounts:
             self.all_accounts.add(normalize_account_name(account.name))
             self.info_set('All Accounts', self.all_accounts)
-            if (next_account is None and not self._is_done(account.name)
-                    and (target is None or self._same_account(account.name, target))):
+            if next_account is None and not self._is_done(account.name):
                 next_account = account.name
                 self.click(account, after_sleep=2)
         self.log_info(self.tr('Click next account: {account}').format(account=next_account))
         return next_account
 
     def _select_and_login_account(self):
-        if getattr(self, '_requested_accounts', None) is not None and next_requested_account(self) is None:
-            return None
         current_account = None
         mouse_reset_task = self.executor.get_task_by_class(MouseResetTask)
         mouse_reset_was_enabled = mouse_reset_task.enabled if mouse_reset_task else False
@@ -418,7 +234,7 @@ class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
                 if drop_down:
                     self.click(drop_down, after_sleep=2)
                 if self.do_find_account_drop_down():
-                    self.log_error('click drop down no effect')
+                    self.log_error(self.tr('click drop down no effect'))
                     self.screenshot('multi')
                     continue
                 account = self.wait_until(
@@ -426,8 +242,6 @@ class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
                     time_out=10, raise_if_not_found=False
                 )
                 if not account:
-                    if getattr(self, '_requested_accounts', None) is not None:
-                        raise WaitFailedException('account_not_available: requested account was not found in the saved list')
                     # _click_account_in_list() returns None once every account the login
                     # screen offers is already in done_set.  That is the normal end of a
                     # multi-account sweep, so let run()'s while loop stop instead of
@@ -449,22 +263,17 @@ class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
                         attempt=attempt, max_retries=max_retries))
                 else:
                     self.log_error(self.tr(
-                        'Account selection failed after {max_retries} retries; {account} is still not displayed. Stopping before login'
+                        'Account selection failed after {max_retries} retries; {account} is still not displayed. Continuing login attempt'
                     ).format(max_retries=max_retries, account=account))
                     raise Exception(self.tr('Failed to switch account'))
-            if not current_account:
-                raise WaitFailedException('account_selection_unconfirmed: no saved account was selected')
             self.sleep(4)
-            displayed_account = self._detect_current_account_from_login()
-            if not displayed_account or not self._same_account(current_account, displayed_account):
-                raise WaitFailedException('account_selection_unconfirmed: displayed saved account changed before login')
             texts = self.ocr()
             login_btn = self.find_boxes(texts, boundary=self.box_of_screen(0.3, 0.3, 0.7, 0.8),
                                         match=LOGIN_TEXTS)
             if login_btn:
                 self.click(login_btn, after_sleep=3)
             else:
-                raise WaitFailedException('account_login_confirmation_unavailable: manual login or verification required; no daily actions started')
+                self.click_relative(0.5, 0.568, hcenter=True, vcenter=True, after_sleep=3)
             self.logged_in = False
             # self.update_capture({
             #     'windows': {
@@ -472,14 +281,9 @@ class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
             #         'capture_method': ['WGC', 'BitBlt_RenderFull'],
             #     }
             # })
-            try:
-                self.ensure_main(time_out=180)
-            except TaskDisabledException:
-                raise
-            except Exception as error:
-                raise WaitFailedException('account_login_unconfirmed: finish saved login or verification manually before retrying') from error
+            self.ensure_main(time_out=180)
             self.log_info(self.tr('Login successful'))
-            return displayed_account
+            return current_account
         finally:
             if mouse_reset_was_enabled:
                 mouse_reset_task.enable()

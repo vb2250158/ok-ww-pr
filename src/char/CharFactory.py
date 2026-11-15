@@ -1,5 +1,6 @@
 from src.Labels import Labels
 from src.char.Aemeath import Aemeath
+from src.char.Aalto import Aalto
 from src.char.Augusta import Augusta
 from src.char.Baizhi import Baizhi
 from src.char.BaseChar import BaseChar, CharType, Elements, get_default_buff_time
@@ -26,9 +27,12 @@ from src.char.Jianxin import Jianxin
 from src.char.Jinhsi import Jinhsi
 from src.char.JingRan import JingRan
 from src.char.Jiyan import Jiyan
+from src.char.Lily import Lily
+from src.char.Lingyang import Lingyang
 from src.char.Linnai import Linnai
 from src.char.Lucilla import Lucilla
 from src.char.Lucy import Lucy
+from src.char.Lumi import Lumi
 from src.char.Luhesi import Luhesi
 from src.char.Lupa import Lupa
 from src.char.Mortefi import Mortefi
@@ -42,11 +46,13 @@ from src.char.Roccia import Roccia
 from src.char.Sanhua import Sanhua
 from src.char.ShoreKeeper import ShoreKeeper
 from src.char.Suisui import Suisui
+from src.char.Suoming import Suoming
 from src.char.Taoqi import Taoqi
 from src.char.Verina import Verina
 from src.char.Xiangliyao import Xiangliyao
 from src.char.Xigelika import Xigelika
 from src.char.Yinlin import Yinlin
+from src.char.Yangyang import Yangyang
 from src.char.YangYangSp import YangYangSp
 from src.char.Youhu import Youhu
 from src.char.Yuanwu import Yuanwu
@@ -55,6 +61,9 @@ from src.char.Zhezhi import Zhezhi
 from src.char.CustomCharLoader import load_team_char_class, normalize_team
 
 _char_dict_raw = {
+    Labels.char_aalto: {'cls': Aalto, 'char_type': CharType.SUB_DPS,
+                             'ring_index': Elements.WIND},
+    Labels.char_yangyang: {'cls': Yangyang, 'char_type': CharType.SUB_DPS, 'ring_index': Elements.WIND},
     Labels.yangyang_sp: {'cls': YangYangSp, 'char_type': CharType.MAIN_DPS,
                          'ring_index': Elements.HAVOC},
     Labels.char_yinlin: {'cls': Yinlin, 'char_type': CharType.SUB_DPS,
@@ -89,6 +98,8 @@ _char_dict_raw = {
                            'ring_index': Elements.ELECTRIC},
     Labels.char_jiyan: {'cls': Jiyan, 'char_type': CharType.MAIN_DPS,
                         'ring_index': Elements.WIND},
+    Labels.char_lingyang: {'cls': Lingyang, 'char_type': CharType.MAIN_DPS,
+                                'ring_index': Elements.ICE},
     Labels.char_mortefi: {'cls': Mortefi, 'char_type': CharType.SUB_DPS,
                           'ring_index': Elements.FIRE},
     Labels.char_zhezhi: {'cls': Zhezhi, 'char_type': CharType.SUB_DPS,
@@ -127,14 +138,20 @@ _char_dict_raw = {
     Labels.char_aemeath: {'cls': Aemeath, 'char_type': CharType.MAIN_DPS, 'ring_index': Elements.FIRE},
     Labels.char_xigelika: {'cls': Xigelika, 'char_type': CharType.MAIN_DPS, 'ring_index': Elements.WIND},
     Labels.char_luhesi: {'cls': Luhesi, 'char_type': CharType.MAIN_DPS, 'ring_index': Elements.SPECTRO},
-    Labels.char_hiyuki: {'cls': Hiyuki, 'char_type': CharType.MAIN_DPS, 'ring_index': Elements.ICE},
+    (Labels.char_hiyuki, Labels.char_hiyuki2): {'cls': Hiyuki, 'char_type': CharType.MAIN_DPS,
+                                             'ring_index': Elements.ICE},
     Labels.char_lucilla: {'cls': Lucilla, 'char_type': CharType.SUB_DPS, 'ring_index': Elements.ICE,
                           'target_box_short_combat_check': True},
     Labels.char_lucy: {'cls': Lucy, 'char_type': CharType.MAIN_DPS, 'ring_index': Elements.SPECTRO},
+    Labels.char_lumi: {'cls': Lumi, 'char_type': CharType.SUB_DPS, 'ring_index': Elements.ELECTRIC},
     Labels.char_rebecca: {'cls': Rebecca, 'char_type': CharType.SUB_DPS, 'ring_index': Elements.ELECTRIC},
     Labels.char_qingxiao: {'cls': Qingxiao, 'char_type': CharType.MAIN_DPS, 'ring_index': Elements.WIND},
     Labels.char_jingran: {'cls': JingRan, 'char_type': CharType.MAIN_DPS, 'ring_index': Elements.FIRE},
     Labels.char_hsin: {'cls': Hsin, 'char_type': CharType.MAIN_DPS, 'ring_index': Elements.ELECTRIC},
+    Labels.char_suoming: {'cls': Suoming, 'char_type': CharType.SUB_DPS, 'buff_time': 8,
+                         'ring_index': Elements.ELECTRIC},
+    Labels.char_lily: {'cls': Lily, 'char_type': CharType.HEALER, 'buff_time': 30,
+                      'ring_index': Elements.SPECTRO},
 }
 
 char_dict = {}
@@ -204,7 +221,7 @@ def get_char_by_pos(task, box, index, old_char):
                                                 ring_index=info.get('ring_index', -1),
                                                 char_type=_get_char_type(task, info),
                                                 buff_time=_get_buff_time(task, info)), info)
-    task.log_info(f'could not find char {index} {info} {highest_confidence}')
+    task.log_info(task.tr('could not find char {index} {info} {highest_confidence}').format(index=index, info=info, highest_confidence=highest_confidence))
     if old_char:
         return old_char
     if task.debug:

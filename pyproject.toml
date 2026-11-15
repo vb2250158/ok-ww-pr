@@ -7,11 +7,14 @@ name = "ok-ww"
 version = "0.0.1"
 requires-python = ">=3.11"
 dependencies = [
-    "ok-script[ocr,qt] @ git+https://github.com/vb2250158/ok-script.git@659be8ba9b0c1f1fe3b7b1dfe2c76774c4d83b03",
-    "onnxocr-ppocrv5>=0.0.20",
+    "dulwich==1.2.21",
+    "mcp==2.3.0",
+    "ok-script[ocr,qt]==3.0.5b8",
+    "ok-pyside-minimal==6.12.0.post2",
+    "onnxocr-ppocrv5>=0.0.23",
     "openvino",
     "opencv-python",
-    "pyappify>=1.0.13"
+    "pyappify[standalone]>=1.0.20"
 ]
 
 [project.optional-dependencies]
@@ -23,5 +26,5 @@ docs = [
     "mkdocs-material>=9.5,<10",
 ]
 web-test = [
-    "ok-script[web] @ git+https://github.com/vb2250158/ok-script.git@659be8ba9b0c1f1fe3b7b1dfe2c76774c4d83b03",
+    "ok-script[web]==3.0.5b8",
 ]
