@@ -821,6 +821,9 @@ class BaseWWTask(BaseTask):
                 okq = k.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(sz))
                 k.CloseHandle(h)
                 if okq and buf.value.lower().endswith("krsdkexternal.exe"):
+                    # 11-20: 只看可见窗口。KRSDKExternal 常驻进程藏着的窗口不该被点。
+                    if not u.IsWindowVisible(hwnd):
+                        return True
                     r = wt.RECT()
                     if u.GetClientRect(hwnd, ctypes.byref(r)):
                         w, hh = r.right - r.left, r.bottom - r.top
@@ -843,12 +846,16 @@ class BaseWWTask(BaseTask):
             return False
 
     def wait_login(self):
-        if self._click_kuro_login_card():
-            return False
         if not self.logged_in:
             if self.in_team_and_world():
                 self.logged_in = True
                 return True
+            # 11-20: 卡片兜底必须在“确认不在大世界”之后，且最多点 6 次。
+            # 原来放在 wait_login 最前面，KRSDKExternal 的窗口只要还在，就会一直点、一直返回 False，
+            # 连 in_team_and_world() 都走不到 —— 11-20 04:37~04:42 整轮日常就是这么空转到 0/100 的。
+            if getattr(self, '_kuro_card_clicks', 0) < 6 and self._click_kuro_login_card():
+                self._kuro_card_clicks = getattr(self, '_kuro_card_clicks', 0) + 1
+                return False
             self.handle_monthly_card()
             if login_close := self.find_one('login_close', horizontal_variance=0.15, vertical_variance=0.1):
                 self.click(login_close, after_sleep=1)
