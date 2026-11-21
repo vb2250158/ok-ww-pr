@@ -797,9 +797,13 @@ class BaseWWTask(BaseTask):
 
     def _click_kuro_login_card(self):
         # 来源：上游 ok-oldking/ok-wuthering-waves#1854（brantzh6, 2026-11-14）。
-        # Kuro 登录卡片是独立顶层窗口（进程 KRSDKExternal，类名 #32770），
-        # 往游戏主窗口 PostMessage 永远到不了它，表现就是「点登录没反应」。
-        # 这里直接点卡片自己的 hwnd。
+        # Kuro 登录卡片是独立窗口（类名 #32770），往游戏主窗口 PostMessage 永远到不了它，
+        # 表现就是「点登录没反应」。
+        # 2026-11-21 实测两处修正：
+        #   1) 可见的卡片这次归 Client-Win64-Shipping.exe 自己（KRSDKExternal 的卡片 hwnd 是
+        #      IsWindowVisible=0 的隐藏窗口），只认 KRSDKExternal 会一张都找不到；
+        #   2) 对卡片 hwnd 发 PostMessage(WM_LBUTTON*) 也无效（CEF 界面不认合成消息），
+        #      必须用真实 SendInput 点屏幕坐标。
         import sys
         if sys.platform != "win32":
             return False
@@ -808,6 +812,7 @@ class BaseWWTask(BaseTask):
             import ctypes.wintypes as wt
             u = ctypes.windll.user32
             k = ctypes.windll.kernel32
+            u.SetProcessDPIAware()
             cards = []
 
             def cb(hwnd, _):
@@ -820,7 +825,8 @@ class BaseWWTask(BaseTask):
                 sz = wt.DWORD(len(buf))
                 okq = k.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(sz))
                 k.CloseHandle(h)
-                if okq and buf.value.lower().endswith("krsdkexternal.exe"):
+                exe_name = buf.value.lower().rsplit("\\", 1)[-1] if okq else ""
+                if okq and exe_name in ("krsdkexternal.exe", "client-win64-shipping.exe"):
                     # 11-20: 只看可见窗口。KRSDKExternal 常驻进程藏着的窗口不该被点。
                     if not u.IsWindowVisible(hwnd):
                         return True
@@ -828,21 +834,31 @@ class BaseWWTask(BaseTask):
                     if u.GetClientRect(hwnd, ctypes.byref(r)):
                         w, hh = r.right - r.left, r.bottom - r.top
                         if 480 <= w <= 900 and 320 <= hh <= 700:
-                            cards.append((hwnd, w, hh))
+                            cards.append((hwnd, w, hh, exe_name))
                 return True
 
             u.EnumWindows(ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)(cb), 0)
             if not cards:
                 return False
-            hwnd, w, hh = cards[0]
-            x, y = int(w * 0.49), int(hh * 0.62)
-            lp = (y << 16) | (x & 0xFFFF)
-            u.PostMessageW(hwnd, 0x0200, 0, lp)
-            u.PostMessageW(hwnd, 0x0201, 1, lp)
-            u.PostMessageW(hwnd, 0x0202, 0, lp)
-            self.log_info("clicked Kuro login card hwnd=%s" % hwnd)
+            hwnd, w, hh, exe_name = cards[0]
+            point = wt.POINT(int(w * 0.52), int(hh * 0.65))
+            u.ClientToScreen(hwnd, ctypes.byref(point))
+            # 先置前再点：真实鼠标事件落在最上层窗口，卡片必须在最前面
+            import time
+            u.ShowWindow(hwnd, 5)
+            try:
+                u.SetForegroundWindow(hwnd)
+            except Exception:
+                pass
+            time.sleep(0.4)
+            u.SetCursorPos(point.x, point.y)
+            u.mouse_event(0x0002, 0, 0, 0, 0)  # LEFTDOWN
+            u.mouse_event(0x0004, 0, 0, 0, 0)  # LEFTUP
+            self.log_info("clicked Kuro login card hwnd=%s exe=%s at (%s,%s)"
+                          % (hwnd, exe_name, point.x, point.y))
             return True
-        except Exception:
+        except Exception as e:
+            self.log_info("click Kuro login card failed: %s" % e)
             return False
 
     def wait_login(self):
