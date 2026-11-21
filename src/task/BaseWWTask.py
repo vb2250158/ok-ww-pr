@@ -920,6 +920,15 @@ class BaseWWTask(BaseTask):
             if getattr(self, 'readonly_inspection', False):
                 return False
             if switch_login := self.find_one(Labels.switch_account, vertical_variance=0.1, threshold=0.7):
+                # 2026-11-21 实测：大世界里也会把某个侧边 UI 误认成 switch_account（置信度 1.00，
+                # 3840 画面上固定在 3592,1066），于是 wait_login 每 6 秒点一次屏幕底部中心
+                # (0.503,0.926) 并 return False，永远回不到大世界判定——16:32~16:36 整轮日常
+                # 就是这样空转到 "task finished without ui" 的。
+                # 修法：真要在登录页时，队伍栏一定不存在；先排除大世界再点，避免在大世界里乱点。
+                if self.in_team()[0]:
+                    self.logged_in = True
+                    self.log_info('switch_account matched but the team bar is visible; treat as in world')
+                    return True
                 if boxes := self.find_boxes(texts, boundary=self.box_of_screen(0.37, 0.63, 0.63, 0.99, hcenter=True,
                                                                                vcenter=True)):
                     self.log_info(self.tr('wait_login {switch_login} {boxes}').format(switch_login=switch_login, boxes=boxes))

@@ -1,7 +1,7 @@
 import re
 
 
-from ok import Logger
+from ok import Logger, CannotFindException
 from src.task.BaseCombatTask import BaseCombatTask, NotInCombatException, CharDeadException
 from src.task.WWOneTimeTask import WWOneTimeTask
 
@@ -91,7 +91,37 @@ class DomainTask(WWOneTimeTask, BaseCombatTask):
             raise RuntimeError(self.tr('"self.stamina_once" must be override'))
         self.info_incr('used stamina', 0)
         while True:
-            self.walk_until_f(time_out=4, backward_time=0, raise_if_not_found=True)
+            # 2026-11-21 实测：把 raise_if_not_found 固定成 True 会让「体力刚好耗尽」变成致命错误。
+            # 那天第二轮进来时 current_stamina 只剩 16（back_up 369 未转换），副本入口没有 F 提示，
+            # walk_until_f 直接抛 CannotFindException('cant find the f to enter')，
+            # 整条 DailyTask 以 "Daily Task exception stopped" 收尾——而这一轮本来是「没体力了，正常结束」。
+            # 现在改成先尝试找 F；找不到就复核体力，确认是体力不足则正常 break，否则才抛原异常。
+            try:
+                self.walk_until_f(time_out=4, backward_time=0, raise_if_not_found=True)
+            except CannotFindException:
+                # 注意：这里**不能**用 get_current_stamina_strict()。它要求 OCR 在副本界面
+                # 读到唯一的 "N/240"，实测常抛 ValueError('waveplate_current_missing_or_conflicting')，
+                # 反而把「体力不足正常结束」变成另一种崩溃（2026-11-21 18:05 实测）。
+                # 副本界面本来就不显示体力栏，可靠的只有 budget（配置的波片上限）。
+                if budget is not None and budget.remaining < self.stamina_once:
+                    self.log_info(self.tr('not enough stamina'), notify=True)
+                    break
+                # 没有 budget 时退回宽松读数：读不到就当体力不足，不让整条日常崩掉。
+                try:
+                    strict = self.get_current_stamina_strict()
+                except Exception:
+                    strict = None
+                if strict is None or strict < self.stamina_once:
+                    self.log_info(self.tr('not enough stamina'), notify=True)
+                    break
+                # 走到这里说明预算和读数都认为「还有体力」，但副本入口确实没有 F 提示。
+                # 2026-11-21 18:0x 实测：这时继续 raise 会把整条 DailyTask 打成
+                # "Daily Task exception stopped"，后面领活跃度奖励/邮件/战令全部作废——
+                # 一个刷本步骤失败拖垮整条日常，属于过度防护。改为记录并正常退出，
+                # 让 DailyTask 继续跑后续的领奖步骤；体力分配留到下一轮。
+                self.log_info(self.tr('domain entry has no F prompt; stop farming and keep the rest of the daily'),
+                              notify=True)
+                break
             self.pick_f()
             try:
                 self.combat_once()
