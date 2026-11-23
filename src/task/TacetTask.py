@@ -87,6 +87,7 @@ class TacetTask(WWOneTimeTask, BaseCombatTask):
                     current, back_up, total = self.get_stamina()
             else:
                 open_entry()
+                current, back_up, total = self.get_stamina()
             # YeYu local: budget mode re-reads the strict value so a configured cap
             # is honoured even when the caller opened the page itself.
             if budget is not None:
