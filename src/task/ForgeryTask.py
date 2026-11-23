@@ -67,8 +67,13 @@ class ForgeryTask(DomainTask):
         if serial_number > self.total_number:
             raise IndexError(self.tr('Index out of range, max is {total_number}').format(total_number=self.total_number))
         self.click_on_book_target(serial_number, self.total_number, self.structure)
-        self.click(0.891, 0.910, after_sleep=1)
-        self.click_team_challenge()
+        # 3.8：有些条目点开直接进队伍页，此时不要再点传送地图上的固定坐标，
+        # 否则会先点到「开启挑战」把战斗开了，后面的 click_team_challenge 反而找不到按钮。
+        if self.find_one('team_start_challenge', threshold=0.7):
+            self.click_team_challenge()
+        else:
+            self.click(0.891, 0.910, after_sleep=1)
+            self.click_team_challenge()
         self.wait_in_team_and_world(time_out=self.teleport_timeout)
 
     def get_material_mat(self):

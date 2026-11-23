@@ -1338,6 +1338,12 @@ class BaseWWTask(BaseTask):
                 btns = self.find_feature('boss_proceed', box=self.box_of_screen(0.9113, 0.229, 0.9613, 0.861),
                                          threshold=0.8)
         if not btns:
+            # 3.8 起部分条目（凝素领域）点开就直接进队伍页，右侧没有 boss_proceed 列表。
+            # 11-23 实测：这里抛 can't find boss_proceed 把整条 DailyTask 打断，
+            # 而队伍页的「开启挑战」(team_start_challenge) 才是下一步，直接返回让调用方接着走。
+            if self.find_one('team_start_challenge', threshold=0.7):
+                logger.info('already at team screen (team_start_challenge), skip boss_proceed')
+                return True
             raise Exception(self.tr("can't find boss_proceed"))
         if target_index > -1:
             if target_index < len(btns):
@@ -1353,6 +1359,9 @@ class BaseWWTask(BaseTask):
                 btns = self.find_feature('boss_proceed', box=self.box_of_screen(0.9113, 0.229, 0.9613, 0.861),
                                          threshold=0.8)
                 if not btns:
+                    if self.find_one('team_start_challenge', threshold=0.7):
+                        logger.info('already at team screen after scroll, skip boss_proceed')
+                        return True
                     raise Exception(self.tr("can't find boss_proceed after scroll"))
                 target = max(btns, key=lambda box: box.y)
         else:
