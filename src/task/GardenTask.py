@@ -39,7 +39,14 @@ class GardenTask(WWOneTimeTask, BaseWWTask):
             self.log_info(self.tr('Garden task completed; limit reached'), notify=True)
             return
         self.click(0.246, 0.486, after_sleep=1)
+        garden_loops = 0
         while True:
+            garden_loops += 1
+            # 周常打满时页面不再显示进度条，循环内的 break 永远不成立；
+            # 每 30 次迭代复查一次完成状态，命中就退出，避免无限翻日。
+            if garden_loops % 30 == 0 and self.is_weekly_garden_completed():
+                self.log_info(self.tr('Garden weekly target reached; stopping loop'))
+                break
             self.sleep(0.1)
             target = self.find_best_garden_feature()
             self.sleep(0.2)

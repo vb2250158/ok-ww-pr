@@ -104,18 +104,25 @@ class DomainTask(WWOneTimeTask, BaseCombatTask):
             except CannotFindException:
                 # 注意：不能只靠 get_current_stamina_strict()。副本界面本来就不显示体力栏，
                 # 实测常抛 ValueError('waveplate_current_missing_or_conflicting')（11-21 18:05）。
+                # 11-26：两句判定原来都不带数值，复盘只看得到「不够」三个字，分不清是真没体力
+                # 还是读数读错了（当天 164/165/240 波片也打了这句）。补上实际值，一次 grep 就能定性。
                 if budget is not None and budget.remaining < self.stamina_once:
-                    self.log_info(self.tr('not enough stamina'), notify=True)
+                    self.log_info(self.tr('not enough stamina')
+                                  + f' (budget_remaining={budget.remaining}, stamina_once={self.stamina_once})',
+                                  notify=True)
                     break
                 try:
                     strict = self.get_current_stamina_strict()
                 except Exception:
                     strict = None
                 if strict is not None and strict < self.stamina_once:
-                    self.log_info(self.tr('not enough stamina'), notify=True)
+                    self.log_info(self.tr('not enough stamina')
+                                  + f' (strict={strict}, stamina_once={self.stamina_once})', notify=True)
                     break
                 # 预算和读数都说还有体力、但入口确实没有 F 提示：记录后正常退出，体力分配留到下一轮。
-                self.log_info(self.tr('domain entry has no F prompt; stop farming and keep the rest of the daily'),
+                self.log_info(self.tr('domain entry has no F prompt; stop farming and keep the rest of the daily')
+                              + f' (strict={strict}, budget_remaining={getattr(budget, "remaining", None)}, '
+                                f'stamina_once={self.stamina_once})',
                               notify=True)
                 break
             self.pick_f()
