@@ -32,7 +32,11 @@ def run_method(filename, classname):
              'CURRENT_STATE_INSPECTION': CURRENT_STATE_INSPECTION,
              'configured_budget': configured_budget,
              'ADDITIONAL_TASKS': 'Additional Tasks to Run After Daily Task',
-             'AUTO_FARM_NIGHTMARE_NEST': 'Auto Farm all Nightmare Nest'}
+             'AUTO_FARM_NIGHTMARE_NEST': 'Auto Farm all Nightmare Nest',
+             # MultiAccountDailyTask.run 后来引用了这两个模块级常量，harness 只 exec 方法体，
+             # 不补上就会 NameError（2026-11-28 合并时发现的既有测试债）。
+             'PER_ACCOUNT_CONFIGURATION': 'Per-account Configuration',
+             'ACCOUNT_CONFIGURATION': 'Account Configuration'}
     exec(compile(ast.Module(body=[method], type_ignores=[]), str(path), 'exec'), scope)
     return scope['run']
 
@@ -150,11 +154,14 @@ class TestDailyProgressInspection(unittest.TestCase):
         path = Path(__file__).parents[1] / 'src/task/DailyTask.py'
         tree = ast.parse(path.read_text(encoding='utf-8'))
         cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'DailyTask')
-        method = next(n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == 'get_total_daily_points')
-        scope = {'re': re, 'number_re': re.compile(r'\d+')}
-        exec(compile(ast.Module(body=[method], type_ignores=[]), str(path), 'exec'), scope)
-        for texts, expected in [(['0'], 0), (['100'], 100), (['101'], 101), (['120'], 120),
-                                ([' 120 '], 120), (['120', '120'], 120),
+        methods = [n for n in cls.body if isinstance(n, ast.FunctionDef)
+                   and n.name in ('get_total_daily_points', '_read_daily_points')]
+        scope = {'re': re}
+        exec(compile(ast.Module(body=methods, type_ignores=[]), str(path), 'exec'), scope)
+        # 2026-11-28：上游严格读把 >100 一律当读错（活跃度上限就是 100，11-27 读到 110 是读数错误）。
+        for texts, expected in [(['0'], 0), (['100'], 100),
+                                (['101'], None), (['120'], None), ([' 120 '], None),
+                                (['120', '120'], None),
                                 (['-1'], None), (['unreadable'], None), ([], None),
                                 (['100', '120'], None)]:
             with self.subTest(texts=texts):
@@ -167,6 +174,7 @@ class TestDailyProgressInspection(unittest.TestCase):
                 task = SimpleNamespace(ocr=ocr, sleep=sleeps.append,
                                        info_set=lambda key, value: info.__setitem__(key, value),
                                        _daily_points_read_valid=True)
+                task._read_daily_points = lambda: scope['_read_daily_points'](task)
                 if expected is None:
                     with self.assertRaisesRegex(ValueError, 'Daily activity OCR unreadable'):
                         scope['get_total_daily_points'](task)
