@@ -483,13 +483,15 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
         else:
             current = 0
         self.info_set('current daily stamina progress', current if progress else 'unreadable')
-        return current, self.get_total_daily_points() >= 100
+        points = self.get_total_daily_points()
+        return current, points is not None and points >= 100
         # 请注意：如果任务【累计消耗180点结晶波片】已完成，current 也可能为 0，因为翻页后也有可能识别不到已用体力。
 
     def get_total_daily_points(self):
         # 2026-11-28：上游 3.8.18 引入严格读数 _read_daily_points（识别失败 / >100 都返回 None）。
-        # 这里保留本地巡检模式依赖的 _daily_points_read_valid 语义：读不到就 fail closed，
-        # 绝不把「读失败」当成 0 分（11-27 把越界 110 当成「奖励可领」就是这样漏掉刷本的）。
+        # 这里保留本地巡检模式依赖的 _daily_points_read_valid 语义：读不到绝不记成 0 分
+        # （11-27 把越界 110 当成「奖励可领」就是这样漏掉刷本的）。
+        # 2026-11-29 改：读不到时返回 None，不再 raise —— raise 会把整轮 DailyTask 打死。
         self._daily_points_read_valid = False
         for attempt in range(3):
             points = self._read_daily_points()
@@ -500,7 +502,14 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
             if attempt < 2:
                 self.sleep(0.3)
         self.info_set('total daily points', 'unreadable')
-        raise ValueError('Daily activity OCR unreadable; refusing to treat it as zero')
+        # 2026-11-29：不再抛异常。11-28 的 fail-closed 包装读到「读不到 / 越界」就 raise，
+        # 11-29 15:59、16:05 两次补跑都在第一步 open_daily 被打死——日常奖励没领、邮件没领、
+        # 副本一次没进、波片一片没花（日志原文见 POSTMORTEM_2026-11-29）。
+        # 「宁可报红」被做成了「整轮不做」，属于过度防护（违反 SKILL 铁律「一个坏了不许拖死整链」）。
+        # 现在返回 None：调用方按「读数未知」处理（既不当 0 分、也不中止），
+        # 验收侧仍会因为日志里没有进度读数而判红，绿灯不会假。
+        self.log_info('daily points unreadable; continuing without treating it as zero')
+        return None
 
     def _read_daily_points(self):
         """只读取活跃度数字，不包含下方标题与里程碑；识别失败返回 None。"""
