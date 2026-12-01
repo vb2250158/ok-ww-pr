@@ -500,6 +500,15 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
         self._daily_points_read_valid = False
         for attempt in range(3):
             points = self._read_daily_points()
+            if points is not None and not 0 <= points <= 100:
+                # 2026-12-02：上游 b5524142「Preserve daily activity scores above 100」去掉了
+                # _read_daily_points 里的 0..100 边界（refs #1896）。我们保留越界=不可信的语义：
+                # 11-27 04:21 那轮读到 110、同一帧 progress 却是 unreadable，open_daily 见
+                # points>=100 就判「奖励可领」，整轮 57 秒走完、副本一次没进、波片一片没花。
+                # 这里按「读错」处理（继续重试，最终返回 None ⇒ daily_reward_ready=False ⇒ 照常刷本），
+                # 不 raise、也不当成成绩；报表侧由 catalog 的 progressMax=100 判红。
+                self.log_info(f'daily points above 100 ({points}); treating the reading as unreadable')
+                points = None
             if points is not None:
                 self._daily_points_read_valid = True
                 self.info_set('total daily points', points)
