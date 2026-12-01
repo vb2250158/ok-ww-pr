@@ -173,11 +173,12 @@ class TestDailyProgressInspection(unittest.TestCase):
 
                 task = SimpleNamespace(ocr=ocr, sleep=sleeps.append,
                                        info_set=lambda key, value: info.__setitem__(key, value),
+                                       log_info=lambda *a, **k: None,
                                        _daily_points_read_valid=True)
                 task._read_daily_points = lambda: scope['_read_daily_points'](task)
                 if expected is None:
-                    with self.assertRaisesRegex(ValueError, 'Daily activity OCR unreadable'):
-                        scope['get_total_daily_points'](task)
+                    # 2026-11-29 起不再 raise（raise 会打死整轮），改成返回 None + 记 unreadable。
+                    self.assertIsNone(scope['get_total_daily_points'](task))
                     self.assertFalse(task._daily_points_read_valid)
                     self.assertEqual(len(reads), 3)
                     self.assertEqual(sleeps, [0.3, 0.3])

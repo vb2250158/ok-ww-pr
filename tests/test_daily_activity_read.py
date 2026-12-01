@@ -34,6 +34,7 @@ class ActivityReadTests(unittest.TestCase):
         task.ocr = ocr
         task.sleep = task.waits.append
         task.info_set = lambda *entry: task.logs.append(entry)
+        task.log_info = lambda *entry, **kwargs: task.logs.append(entry)
         task._read_daily_points = lambda: scope['_read_daily_points'](task)
         return task, lambda: scope['get_total_daily_points'](task)
 
@@ -47,12 +48,13 @@ class ActivityReadTests(unittest.TestCase):
 
     def test_out_of_range_values_are_unreadable(self):
         # 活跃度上限就是 100；读到 110/120/240 是读错（11-27 110 分被判「奖励可领」就是这么漏的）。
+        # 2026-11-29 起不再 raise（raise 会把整轮 DailyTask 打死），改成返回 None + 记 unreadable。
         for value in (101, 110, 120, 240):
             task, read = self.read([[str(value)]])
-            with self.assertRaisesRegex(ValueError, 'refusing'):
-                read()
+            self.assertIsNone(read())
             self.assertFalse(task._daily_points_read_valid)
             self.assertEqual(task.calls, 3)
+            self.assertIn(('total daily points', 'unreadable'), task.logs)
 
     def test_transient_failure_recovers(self):
         task, read = self.read([[], ['100']])
@@ -63,8 +65,7 @@ class ActivityReadTests(unittest.TestCase):
     def test_unreadable_invalid_and_conflicting_values_fail_closed(self):
         for sample in ([], ['unknown'], ['-1'], ['110', '20'], ['20', '80']):
             task, read = self.read([sample])
-            with self.assertRaisesRegex(ValueError, 'refusing'):
-                read()
+            self.assertIsNone(read())
             self.assertEqual(task.calls, 3)
             self.assertFalse(task._daily_points_read_valid)
             self.assertNotIn(('total daily points', 0), task.logs)
