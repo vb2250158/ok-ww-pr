@@ -63,15 +63,15 @@ class TestMultiAccountDailyTask(unittest.TestCase):
 
         self.assertIs(MultiAccountDailyTask.do_find_account_drop_down(FakeTask()), account_box)
 
-    def test_account_name_normalization_groups_common_ocr_variants(self):
-        self.assertEqual(
-            normalize_account_name("cc****33@demo.com.hk"),
-            normalize_account_name("cc****33@dem0.com.hk"),
-        )
-        self.assertEqual(
-            normalize_account_name("bb****02@example.com"),
-            normalize_account_name("bb****02@example.con"),
-        )
+    def test_similar_ocr_labels_remain_distinct_account_identities(self):
+        for original, lookalike in [
+            ("cc****33@demo.com.hk", "cc****33@dem0.com.hk"),
+            ("bb****02@example.com", "bb****02@example.con"),
+        ]:
+            with self.subTest(original=original):
+                self.assertNotEqual(normalize_account_name(original), normalize_account_name(lookalike))
+                self.assertEqual(multi_account_module.ambiguous_account_key(original),
+                                 multi_account_module.ambiguous_account_key(lookalike))
 
     def test_click_account_list_selects_visible_third_account_after_first_two_are_done(self):
         class AccountBox:
