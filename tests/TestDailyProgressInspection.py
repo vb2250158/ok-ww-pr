@@ -32,13 +32,17 @@ def run_method(filename, classname):
              'CURRENT_STATE_INSPECTION': CURRENT_STATE_INSPECTION,
              'configured_budget': configured_budget,
              'ADDITIONAL_TASKS': 'Additional Tasks to Run After Daily Task',
-             'AUTO_FARM_NIGHTMARE_NEST': 'Auto Farm all Nightmare Nest'}
+             'AUTO_FARM_NIGHTMARE_NEST': 'Auto Farm all Nightmare Nest',
+             'CULTIVATION_TARGET': 'Cultivation Target',
+             'PER_ACCOUNT_CONFIGURATION': 'Per-account Configuration',
+             'ACCOUNT_CONFIGURATION': 'Account Configuration'}
     exec(compile(ast.Module(body=[method], type_ignores=[]), str(path), 'exec'), scope)
     return scope['run']
 
 
 class DailyHarness:
     def __init__(self, ready):
+        self.support_tasks = ['Tacet Suppression']
         self.config = {INSPECTION_ONLY: True}
         self.calls = []
         self.ready = ready
@@ -150,11 +154,13 @@ class TestDailyProgressInspection(unittest.TestCase):
         path = Path(__file__).parents[1] / 'src/task/DailyTask.py'
         tree = ast.parse(path.read_text(encoding='utf-8'))
         cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'DailyTask')
-        method = next(n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == 'get_total_daily_points')
-        scope = {'re': re, 'number_re': re.compile(r'\d+')}
-        exec(compile(ast.Module(body=[method], type_ignores=[]), str(path), 'exec'), scope)
-        for texts, expected in [(['0'], 0), (['100'], 100), (['101'], 101), (['120'], 120),
-                                ([' 120 '], 120), (['120', '120'], 120),
+        methods = [n for n in cls.body if isinstance(n, ast.FunctionDef)
+                   and n.name in ('get_total_daily_points', '_read_daily_points')]
+        scope = {'re': re, 'DAILY_REWARD_STATUS_INSPECTION_ONLY': 'Daily Reward Status Inspection Only'}
+        exec(compile(ast.Module(body=methods, type_ignores=[]), str(path), 'exec'), scope)
+        for texts, expected in [(['0'], 0), (['100'], 100),
+                                (['101'], None), (['120'], None), ([' 120 '], None),
+                                (['120', '120'], None),
                                 (['-1'], None), (['unreadable'], None), ([], None),
                                 (['100', '120'], None)]:
             with self.subTest(texts=texts):
@@ -164,12 +170,14 @@ class TestDailyProgressInspection(unittest.TestCase):
                     reads.append(kwargs)
                     return [SimpleNamespace(name=text) for text in texts]
 
-                task = SimpleNamespace(ocr=ocr, sleep=sleeps.append,
+                task = SimpleNamespace(config={}, ocr=ocr, sleep=sleeps.append,
                                        info_set=lambda key, value: info.__setitem__(key, value),
+                                       log_info=lambda *a, **k: None,
                                        _daily_points_read_valid=True)
+                task._read_daily_points = lambda: scope['_read_daily_points'](task)
                 if expected is None:
-                    with self.assertRaisesRegex(ValueError, 'Daily activity OCR unreadable'):
-                        scope['get_total_daily_points'](task)
+                    # 2026-11-29 起不再 raise（raise 会打死整轮），改成返回 None + 记 unreadable。
+                    self.assertIsNone(scope['get_total_daily_points'](task))
                     self.assertFalse(task._daily_points_read_valid)
                     self.assertEqual(len(reads), 3)
                     self.assertEqual(sleeps, [0.3, 0.3])

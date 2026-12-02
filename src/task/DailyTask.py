@@ -5,8 +5,8 @@ import cv2
 
 
 from ok import Logger, TaskDisabledException
-from src.task.BaseWWTask import number_re
 from src.task.StaminaBudget import SPEND_LIMIT, CURRENT_STATE_INSPECTION, configured_budget, read_daily_consumption
+from src.task.CultivationTask import CultivationTask
 from src.task.FarmEchoTask import FarmEchoTask
 from src.task.ForgeryTask import ForgeryTask
 from src.task.GardenTask import GardenTask
@@ -16,6 +16,8 @@ from src.task.TacetTask import TacetTask
 from src.task.SimulationTask import SimulationTask
 from src.task.WWOneTimeTask import WWOneTimeTask
 from src.task.BaseCombatTask import BaseCombatTask
+from src.task.EchoBoxMixin import EchoBoxMixin
+from src.task.task_icons import task_icon
 
 logger = Logger.get_logger(__name__)
 
@@ -29,21 +31,27 @@ DAILY_PROGRESS_INSPECTION_ACCOUNT = 'Daily Progress Inspection Account'
 DAILY_REWARD_STATUS_INSPECTION_ONLY = 'Daily Reward Status Inspection Only'
 BATTLE_PASS_STATUS_INSPECTION_ONLY = 'Battle Pass Status Inspection Only'
 DAILY_REWARD_CHECK_CENTERS = (0.392, 0.525, 0.659, 0.792, 0.925)
+USE_ECHO_BOX_FOR_DAILY = 'Use Echo Box for Daily Echo'
+CULTIVATION_TARGET = 'Cultivation Target'
 
 
-class DailyTask(WWOneTimeTask, BaseCombatTask):
+class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = "📅 Daily Task"
+        self.icon = task_icon('daily')
+        self.group_name = 'Daily Activities'
+        self.group_icon = task_icon('category-daily')
         self.support_schedule_task = True
-        self.support_tasks = ["Tacet Suppression", "Forgery Challenge", "Simulation Challenge"]
+        self.support_tasks = ["Tacet Suppression", "Forgery Challenge", "Simulation Challenge", CULTIVATION_TARGET]
         self.default_config = {
             'Which to Farm': self.support_tasks[0],
             'Which Tacet Suppression to Farm': 1,  # starts with 1
             'Which Forgery Challenge to Farm': 1,  # starts with 1
             'Material Selection': 'Shell Credit',
             'Farm Nightmare Nest for Daily Echo': True,
+            USE_ECHO_BOX_FOR_DAILY: False,
             ADDITIONAL_TASKS: [CHECK_WEEKLY_GARDEN],
             DAILY_PROGRESS_INSPECTION_ONLY: False,
             DAILY_PROGRESS_INSPECTION_ACCOUNT: '',
@@ -61,10 +69,13 @@ class DailyTask(WWOneTimeTask, BaseCombatTask):
             BATTLE_PASS_STATUS_INSPECTION_ONLY: 'Only observe battle pass task and reward pages; never claim or purchase rewards.',
             'Which Tacet Suppression to Farm': 'The Tacet Suppression number in the F2 list.',
             'Which Forgery Challenge to Farm': 'The Forgery Challenge number in the F2 list.',
+            'Which to Farm': 'Cultivation Target follows the Guidebook cultivation target and the '
+                             'Cultivation Resource Farm task settings (Simplified Chinese, 16:9).',
             'Material Selection': 'Resonator EXP / Weapon EXP / Shell Credit',
             'Farm Nightmare Nest for Daily Echo': 'Farm 1 Echo from Nightmare Nest to complete Daily Task when needed.',
-            ADDITIONAL_TASKS: 'Select optional tasks. Nightmare Nest runs before stamina farming to help complete '
-                              'the daily task; the other tasks run afterward.',
+            USE_ECHO_BOX_FOR_DAILY: 'When needed, use an Echo box from the Bag to obtain an Echo and complete daily activities.',
+            ADDITIONAL_TASKS: 'Nightmare Nest runs after stamina farming. If Tacet Suppression yielded rewards, '
+                              'daily rewards are claimed before Nightmare Nest.',
         }
         material_option_list = ['Resonator EXP', 'Weapon EXP', 'Shell Credit']
         self.config_type = {
@@ -78,6 +89,7 @@ class DailyTask(WWOneTimeTask, BaseCombatTask):
                     'Forgery Challenge': ['Which Forgery Challenge to Farm'],
                     'Simulation Challenge': [
                         'Material Selection'],
+                    CULTIVATION_TARGET: [],
                 }
             },
             'Material Selection': {
@@ -137,44 +149,40 @@ class DailyTask(WWOneTimeTask, BaseCombatTask):
             self.ensure_main()
             return readable
 
-        additional_tasks = self.config.get(ADDITIONAL_TASKS) or []
-        condition1 = AUTO_FARM_NIGHTMARE_NEST in additional_tasks
-        condition2 = self.config.get('Farm Nightmare Nest for Daily Echo')
-
         used_stamina, daily_reward_ready = self.open_daily()
         need_stamina = not daily_reward_ready and used_stamina < 180
-        need_nightmare = condition1 or (
-                condition2
-                and not daily_reward_ready
-                and self.config.get('Which to Farm', self.support_tasks[0]) != self.support_tasks[0]
+        target = self.config.get('Which to Farm', self.support_tasks[0])
+        additional_tasks = self.config.get(ADDITIONAL_TASKS) or []
+        farm_all_nests = AUTO_FARM_NIGHTMARE_NEST in additional_tasks
+        cultivation_task = self.get_task_by_class(CultivationTask) if target == CULTIVATION_TARGET else None
+        if target == CULTIVATION_TARGET and cultivation_task is None:
+            # CultivationTask is only registered for zh_CN (supported_languages).
+            self.log_info(self.tr('Cultivation Target requires Simplified Chinese; farming Tacet Suppression instead.'),
+                          notify=True)
+            target = self.support_tasks[0]
+        farm_daily_echo = (
+            self.config.get('Farm Nightmare Nest for Daily Echo')
+            and not daily_reward_ready
+            and target != self.support_tasks[0]
+            # The cultivation target already clears its echo set Nightmare Nest when it runs.
+            and not (cultivation_task and need_stamina and cultivation_task.nightmare_enabled())
         )
 
-        if need_nightmare:
-            try:
-                # 劫持 NightmareNestTask.ensure_main 避免梦魇打完关书
-                self.get_task_by_class(NightmareNestTask).ensure_main = lambda *args, **kwargs: None
-
-                if condition1:
-                    self.log_debug('Auto Farm all Nightmare Nest')
-                    self.run_task_by_class(NightmareNestTask)
-                elif condition2:
-                    self.log_debug('Farm Nightmare Nest for Daily Echo')
-                    self.get_task_by_class(NightmareNestTask).run_capture_mode()
-            except TaskDisabledException:
-                raise
-            except Exception as e:
-                self.log_error("NightmareNestTask Failed", e)
-                self.screenshot('NightmareNestTask')
-                self.ensure_main(time_out=180)
-            finally:
-                # 还原 ensure_main，防范实例状态污染
-                self.get_task_by_class(NightmareNestTask).__dict__.pop('ensure_main', None)
-
+        tacet_farmed = False
         if need_stamina:
-            target = self.config.get('Which to Farm', self.support_tasks[0])
             if target == self.support_tasks[0]:
-                self.get_task_by_class(TacetTask).farm_tacet(daily=True, used_stamina=used_stamina,
-                                                             config=self.config, budget=budget)
+                spent = self.get_task_by_class(TacetTask).farm_tacet(
+                    daily=True, used_stamina=used_stamina, config=self.config, budget=budget)
+                tacet_farmed = spent > 0
+            elif target == CULTIVATION_TARGET:
+                try:
+                    spent = cultivation_task.farm_cultivation(daily=True, used_stamina=used_stamina)
+                    tacet_farmed = spent > 0
+                except TaskDisabledException:
+                    raise
+                except Exception as e:
+                    self.log_error(self.tr('CultivationTask Failed'), e)
+                    self.ensure_main(time_out=180)
             elif target == self.support_tasks[1]:
                 self.get_task_by_class(ForgeryTask).farm_forgery(daily=True, used_stamina=used_stamina,
                                                                  config=self.config, budget=budget)
@@ -183,13 +191,79 @@ class DailyTask(WWOneTimeTask, BaseCombatTask):
                                                                        config=self.config, budget=budget)
             self.sleep(4)
 
-        self.claim_daily()
+        if tacet_farmed:
+            self.claim_daily()
+
+        if farm_all_nests or farm_daily_echo:
+            nightmare_task = self.get_task_by_class(NightmareNestTask)
+            try:
+                if not tacet_farmed:
+                    # Keep the guidebook open for the daily reward claim.
+                    nightmare_task.ensure_main = lambda *args, **kwargs: None
+                if farm_all_nests:
+                    self.log_debug('Auto Farm all Nightmare Nest')
+                    self.run_task_by_class(NightmareNestTask)
+                else:
+                    self.log_debug('Farm Nightmare Nest for Daily Echo')
+                    nightmare_task.run_capture_mode()
+            except TaskDisabledException:
+                raise
+            except Exception as e:
+                self.log_error(self.tr('NightmareNestTask Failed'), e)
+                self.screenshot('NightmareNestTask')
+                self.ensure_main(time_out=180)
+            finally:
+                if not tacet_farmed:
+                    nightmare_task.__dict__.pop('ensure_main', None)
+
+        if not tacet_farmed:
+            self.claim_daily()
 
         self.claim_mail()
         self.sleep(1)
         self.claim_battle_pass()
         self.run_additional_tasks()
-        self.log_info('Daily Task Completed', notify=True)
+        if self.config.get(USE_ECHO_BOX_FOR_DAILY, False):
+            self.complete_daily_with_echo_box()
+        self.log_info(self.tr('Daily Task Completed'), notify=True)
+
+    def complete_daily_with_echo_box(self):
+        """原日常领取完成后检查积分，必要时使用一个箱子，成功后复用原领取方法。
+
+        不改变梦魇或体力流程；积分读不清、无箱子或开箱失败时继续后续日常。
+        """
+        completed = False
+        try:
+            self._echo_box_step(self.tr('Checking daily activity after claiming rewards'))
+            self.open_daily()
+            points = self._wait_for_daily_points()
+            if points is None:
+                self.log_info(self.tr('Could not read daily activity. No Echo box was used.'))
+            elif points < 100:
+                self.ensure_main()
+                if self.use_one_echo_box():
+                    self.ensure_main()
+                    self.log_info(self.tr('Claiming daily rewards after using one Echo box'))
+                    self.claim_daily()
+                    completed = True
+        except TaskDisabledException:
+            raise
+        except Exception as error:
+            self.log_error(self.tr('Echo box daily completion failed; continuing daily tasks: {error}').format(
+                error=error))
+            self.screenshot('DailyEcho_box_failed')
+
+        # 满分、读不清和无箱子时也可能停留在清单或背包，结束时恢复主界面。
+        # 不使用 finally 恢复页面，确保手动停止后不再操作游戏。
+        try:
+            self.ensure_main()
+        except TaskDisabledException:
+            raise
+        except Exception as error:
+            self.log_error(self.tr('Could not return to the open world after the Echo box step: {error}').format(
+                error=error))
+            self.screenshot('DailyEcho_return_failed')
+        return completed
 
     def validate_additional_tasks(self):
         additional_tasks = self.config.get(ADDITIONAL_TASKS) or []
@@ -218,30 +292,30 @@ class DailyTask(WWOneTimeTask, BaseCombatTask):
         if MERGE_ECHO_IF_DISCARDED_OVER_1000 in additional_tasks:
             self.check_discarded_echo()
         if TELEPORT_AND_FARM_4C_ECHO in additional_tasks:
-            self.log_info('Daily task completed, start teleport to farm 4C echo', notify=True)
+            self.log_info(self.tr('Daily task completed, start teleport to farm 4C echo'), notify=True)
             self.run_task_by_class(FarmEchoTask)
 
     def check_weekly_garden(self):
         self.info_set('current task', 'check weekly garden')
-        self.log_info('check weekly garden')
+        self.log_info(self.tr('check weekly garden'))
         try:
             garden_task = self.get_task_by_class(GardenTask)
             garden_task.open_garden_weekly_page()
             if garden_task.is_weekly_garden_completed():
-                self.log_info('weekly garden already completed')
+                self.log_info(self.tr('weekly garden already completed'))
                 return
-            self.log_info('weekly garden not completed, run GardenTask')
+            self.log_info(self.tr('weekly garden not completed, run GardenTask'))
             self.run_task_by_class(GardenTask)
         except TaskDisabledException:
             raise
         except Exception as e:
-            self.log_error("GardenTask Failed", e)
+            self.log_error(self.tr('GardenTask Failed'), e)
             self.screenshot('GardenTask')
             self.ensure_main(time_out=180)
 
     def check_discarded_echo(self):
         self.info_set('current task', 'check discarded echo')
-        self.log_info('check discarded echo')
+        self.log_info(self.tr('check discarded echo'))
         merge_echo_task = self.get_task_by_class(MergeEchoTask)
         old_notify_if_not_enough = merge_echo_task.notify_if_not_enough
         try:
@@ -250,20 +324,20 @@ class DailyTask(WWOneTimeTask, BaseCombatTask):
         except TaskDisabledException:
             raise
         except Exception as e:
-            self.log_error("MergeEchoTask Failed", e)
+            self.log_error(self.tr('MergeEchoTask Failed'), e)
             self.screenshot('MergeEchoTask')
             self.ensure_main(time_out=180)
         finally:
             merge_echo_task.notify_if_not_enough = old_notify_if_not_enough
 
     def claim_battle_pass(self):
-        self.log_info('battle pass')
+        self.log_info(self.tr('battle pass'))
         self.send_key_down('alt')
         self.sleep(0.05)
         self.click_relative(0.86, 0.05)
         self.send_key_up('alt')
         if not self.wait_ocr(0.2, 0.13, 0.32, 0.22, match=re.compile(r'\d+'), settle_time=1, raise_if_not_found=False):
-            self.log_error('can not battle pass, maybe ended')
+            self.log_error(self.tr('can not battle pass, maybe ended'))
         else:
             self.click_relative(0.04, 0.3, after_sleep=1)
             self.click_relative(0.68, 0.91, hcenter=True, after_sleep=3)
@@ -383,8 +457,9 @@ class DailyTask(WWOneTimeTask, BaseCombatTask):
 
     def inspect_daily_reward_status(self):
         """Observe already-claimed daily rewards without clicking any claim control."""
+        self._repeated_above_threshold = False
         _, reward_ready = self.open_daily()
-        if not self._daily_points_read_valid or not reward_ready:
+        if not ((self._daily_points_read_valid and reward_ready) or self._repeated_above_threshold):
             return False
         frame = self.frame
         template_path = Path(__file__).with_name('resources') / 'daily_reward_claimed_check.png'
@@ -402,7 +477,7 @@ class DailyTask(WWOneTimeTask, BaseCombatTask):
         return True
 
     def open_daily(self):
-        self.log_info('open_daily')
+        self.log_info(self.tr('open_daily'))
         self.openF2Book("gray_book_quest")
         self.click(0.17, 0.12, after_sleep=1)
         progress = self.ocr(0.1, 0.1, 0.5, 0.75, match=re.compile(r'^(\d+)/180$'))
@@ -414,33 +489,69 @@ class DailyTask(WWOneTimeTask, BaseCombatTask):
         else:
             current = 0
         self.info_set('current daily stamina progress', current if progress else 'unreadable')
-        return current, self.get_total_daily_points() >= 100
+        points = self.get_total_daily_points()
+        return current, points is not None and points >= 100
         # 请注意：如果任务【累计消耗180点结晶波片】已完成，current 也可能为 0，因为翻页后也有可能识别不到已用体力。
 
     def get_total_daily_points(self):
+        # An above-threshold OCR result may support read-only inspection when repeated.
+        # Farming decisions keep their existing range; claimed status requires all five markers.
         self._daily_points_read_valid = False
+        self._repeated_above_threshold = False
+        previous = None
         for attempt in range(3):
-            points_boxes = self.ocr(0.19, 0.83, 0.26, 0.89, match=re.compile(r'^\d+$'))
-            values = {int(box.name.strip()) for box in points_boxes
-                      if re.fullmatch(r'\d+', box.name.strip())}
-            if len(values) == 1:
-                points = values.pop()
+            points = self._read_daily_points()
+            self._repeated_above_threshold = points is not None and points > 100 and points == previous
+            previous = points
+            if self._repeated_above_threshold and self.config.get(DAILY_REWARD_STATUS_INSPECTION_ONLY, False):
+                self.info_set('total daily points', points)
+                return None  # Inspect all five claimed markers while this frame is current.
+            if points is not None and not 0 <= points <= 100:
+                points = None
+            if points is not None:
                 self._daily_points_read_valid = True
                 self.info_set('total daily points', points)
                 return points
             if attempt < 2:
                 self.sleep(0.3)
         self.info_set('total daily points', 'unreadable')
-        raise ValueError('Daily activity OCR unreadable; refusing to treat it as zero')
+        # Unknown points cannot prove completion or safely select a farming target.
+        self.log_info('daily points unreadable; continuing without treating it as zero')
+        return None
+
+    def _read_daily_points(self):
+        """只读取活跃度数字，不包含下方标题与里程碑；识别失败返回 None。"""
+        boxes = self.ocr(0.175, 0.82, 0.285, 0.885,
+                         match=re.compile(r'^\s*[0-9]{1,3}\s*$'), threshold=0.8)
+        if len(boxes) == 1 and re.fullmatch(r'\s*[0-9]{1,3}\s*', boxes[0].name):
+            return int(boxes[0].name.strip())
+        return None
+
+    def _wait_for_daily_points(self):
+        """等待连续两帧一致，用元组保留有效的 0 点。"""
+        previous = None
+
+        def read_stable():
+            nonlocal previous
+            points = self._read_daily_points()
+            result = (points,) if points is not None and points == previous else None
+            previous = points
+            return result
+
+        result = self.wait_until(read_stable, time_out=5, settle_time=0)
+        if result is not None:
+            self.info_set('total daily points', result[0])
+            return result[0]
+        return None
 
     def claim_daily(self):
         self.info_set('current task', 'claim daily')
         self.openF2Book('gray_book_quest')
         if not self.find_one('boss_proceed', box=self.box_of_screen(0.803, 0.189, 0.960, 0.312)):
-            self.log_info('no_boss_proceed, click claim')
+            self.log_info(self.tr('no_boss_proceed, click claim'))
             # Click [Guidebook] in [Terminal] interface
             self.click(0.885, 0.250, after_sleep=2)
-        self.log_info(f'claim daily reward via  coordinate')
+        self.log_info(self.tr('claim daily reward via  coordinate'))
         self.click(0.930, 0.882, after_sleep=1)
         self.ensure_main(time_out=10)
 

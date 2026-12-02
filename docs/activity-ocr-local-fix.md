@@ -1,7 +1,7 @@
-# Daily activity OCR correction
+# Daily activity and claimed rewards
 
-This local fork distinguishes unreadable activity from a real zero. DailyTask reads a bounded numeric region, retries at most three times, and raises rather than executing follow-up actions based on a fabricated zero. Stamina progress is logged separately from daily activity.
+The normal daily task reads the bounded activity counter up to three times. A valid zero and an unreadable counter have different meanings. The farming path uses values from 0 to 100; an unreadable value cannot certify completion.
 
-The focused source-method tests cover zero, values above the reward threshold, transient empty output, invalid strings, and conflicting numbers. They do not establish the cause of any particular transient capture failure or prove a live game reward result.
+For read-only reward inspection, two consecutive identical values above 100 also permit checking the five reward markers on the current frame. Every marker must match the shipped template in its own slot at the configured confidence. Ready chests and incomplete animations remain unconfirmed.
 
-Version: local activity OCR correction 2026-10-18. No upstream pull request is created.
+Run `TestDailyRewardStatusInspection.py` and `test_daily_activity_read.py` after changing the recognizer. Replay captured frames from before and after claiming with the same model and template.

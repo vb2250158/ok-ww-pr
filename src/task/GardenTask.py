@@ -6,6 +6,7 @@ from config import config
 from src.Labels import Labels
 from src.task.BaseWWTask import BaseWWTask
 from src.task.WWOneTimeTask import WWOneTimeTask
+from src.task.task_icons import task_icon
 
 logger = Logger.get_logger(__name__)
 
@@ -16,6 +17,9 @@ class GardenTask(WWOneTimeTask, BaseWWTask):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = "🎡 自动周常乐园"
+        self.icon = task_icon('garden')
+        self.group_name = 'Daily Activities'
+        self.group_icon = task_icon('category-daily')
         self.description = "Detect and click garden actions until the task is stopped."
         self.garden_features = [
             label.value for label in Labels
@@ -23,6 +27,7 @@ class GardenTask(WWOneTimeTask, BaseWWTask):
         ]
         self.garden_priority_features = [
             "garden_get_skip",
+            "garden_confirm",
             "garden_not_interested_confirm",
         ]
 
@@ -31,10 +36,17 @@ class GardenTask(WWOneTimeTask, BaseWWTask):
         self.ensure_main()
         self.open_garden_weekly_page()
         if self.is_weekly_garden_completed():
-            self.log_info('乐园任务完成, 已达到上限', notify=True)
+            self.log_info(self.tr('Garden task completed; limit reached'), notify=True)
             return
         self.click(0.246, 0.486, after_sleep=1)
+        garden_loops = 0
         while True:
+            garden_loops += 1
+            # 周常打满时页面不再显示进度条，循环内的 break 永远不成立；
+            # 每 30 次迭代复查一次完成状态，命中就退出，避免无限翻日。
+            if garden_loops % 30 == 0 and self.is_weekly_garden_completed():
+                self.log_info(self.tr('Garden weekly target reached; stopping loop'))
+                break
             self.sleep(0.1)
             target = self.find_best_garden_feature()
             self.sleep(0.2)
@@ -42,14 +54,14 @@ class GardenTask(WWOneTimeTask, BaseWWTask):
                 self.info_set("current task", target.name)
                 if target.name == 'garden_get_skip':
                     self.sleep(1)
-                    self.log_info(f"click garden_get_confirm")
+                    self.log_info(self.tr('click garden_get_confirm'))
                     if gold := self.find_one('garden_get_gold', horizontal_variance=0.9):
                         self.click(gold, after_sleep=1)
                     elif purple := self.find_one('garden_get_purple', horizontal_variance=0.9):
                         self.click(purple, after_sleep=1)
                     else:
                         self.click(0.5, 0.2, after_sleep=1)
-                    self.click(self.get_box_by_name('garden_get_confirm_gray'), after_sleep=1)
+                    self._click_echo_confirm()
                     continue
                 elif target.name == 'garden_not_interested':
                     not_interested = self.find_feature('garden_not_interested', vertical_variance=0.4)
@@ -59,7 +71,22 @@ class GardenTask(WWOneTimeTask, BaseWWTask):
                 elif target.name == 'garden_start_game':
                     # At Garden Entrance, choose blessing1
                     self._choose_first_blessing()
-                self.log_info(f"click {target.name} {target.confidence:.3f}")
+                elif target.name in ('garden_get_gold', 'garden_get_purple'):
+                    # 2026-11-12 #1793: 3.8 下选完祝福卡后 garden_get_purple 仍在画面上，
+                    # 原来会一直重复点同一张卡、永远走不到 confirm。选一次就点确认。
+                    self.log_info(
+                        self.tr('click {name} {confidence:.3f}').format(
+                            name=target.name, confidence=target.confidence
+                        )
+                    )
+                    self.click(target, after_sleep=1)
+                    self._click_echo_confirm()
+                    continue
+                self.log_info(
+                    self.tr('click {name} {confidence:.3f}').format(
+                        name=target.name, confidence=target.confidence
+                    )
+                )
                 self.click(target, after_sleep=1)
             else:
                 garden_restart = self.find_one('a_garden_restart')
@@ -68,7 +95,7 @@ class GardenTask(WWOneTimeTask, BaseWWTask):
                     # 避免因点击太快，导致[挑战失败]页面中点击[返回主页]失败
                     self.sleep(2)
                     texts = self.ocr(0.373, 0.346, 0.859, 0.615)
-                    self.log_info('garden end {}'.format(texts))
+                    self.log_info(self.tr('Garden finished: {texts}').format(texts=texts))
                     if self.is_garden_done(texts):
                         self.click(garden_back, after_sleep=1)
                         if self.wait_feature('garden_start_game', settle_time=1, time_out=5):
@@ -80,7 +107,7 @@ class GardenTask(WWOneTimeTask, BaseWWTask):
                     else:
                         self.click(garden_restart, after_sleep=1)
                 self.sleep(0.2)
-        self.log_info('乐园任务完成, 已达到上限', notify=True)
+        self.log_info(self.tr('Garden task completed; limit reached'), notify=True)
 
     def open_garden_weekly_page(self):
         self.openF2Book('gray_book_quest')
@@ -91,7 +118,7 @@ class GardenTask(WWOneTimeTask, BaseWWTask):
 
     def is_weekly_garden_completed(self):
         current = self.ocr(0.102, 0.793, 0.284, 0.956, match=self.GARDEN_TARGET_POINTS)
-        self.log_info(f"Garden current: {current}")
+        self.log_info(self.tr('Garden current: {current}').format(current=current))
         return bool(current)
 
     def is_garden_done(self, texts):
@@ -117,6 +144,35 @@ class GardenTask(WWOneTimeTask, BaseWWTask):
             if priority_matches:
                 return max(priority_matches, key=lambda box: box.confidence)
         return max(matches, key=lambda box: box.confidence, default=None)
+
+    def _click_echo_confirm(self):
+        """点「声骸选择」页的确认。
+
+        原实现直接拿 garden_get_confirm_gray 的固定坐标去点。固定坐标来自旧版
+        截图，一旦模板匹配不上（选完声骸按钮高亮、或新版本挪了位置），点击就会
+        落在旧位置上，表现成 #1793 里的「选了声骸但确认点不动」，随后整局卡住。
+
+        这里按「模板 → OCR → 固定坐标」兜底：先给按钮动画留时间，再按模板找，
+        找不到就 OCR 右下角找「确认」，最后才回落到原来的固定框；连固定框都拿
+        不到时只记一条日志，避免 None 直接丢给 click 把任务打断。
+        """
+        for _ in range(6):
+            box = self.find_one('garden_get_confirm_gray', horizontal_variance=0.9)
+            if box:
+                self.click(box, after_sleep=1)
+                return
+            self.sleep(0.5)
+        for box in self.ocr(0.45, 0.55, 1.0, 0.98):
+            text = str(getattr(box, 'name', box))
+            if '确认' in text or '確定' in text or 'Confirm' in text:
+                self.click(box, after_sleep=1)
+                return
+        fallback = self.get_box_by_name('garden_get_confirm_gray')
+        if fallback is None:
+            self.log_info('echo confirm button not found, and no fallback box')
+            return
+        self.log_info('echo confirm button not found, fallback to fixed box')
+        self.click(fallback, after_sleep=1)
 
     def _choose_first_blessing(self):
         """At Garden Entrance, choose first blessing"""

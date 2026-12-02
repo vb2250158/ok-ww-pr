@@ -1,24 +1,30 @@
 import time
 import unittest
+from unittest.mock import patch
 from config import config
 from ok.test.TaskTestCase import TaskTestCase
 from src.Labels import Labels
 from src.char.BaseChar import BaseChar, CharType, Elements, SwitchPriority, get_default_buff_time
 from src.char.CharFactory import _get_buff_time, _get_char_type, char_dict, char_names, get_char_by_pos
+from src.char.Aalto import Aalto
 from src.char.Aemeath import Aemeath
 from src.char.Chisa import Chisa
 from src.char.Ciaccona import Ciaccona
 from src.char.Denia import Denia
 from src.char.Iuno import Iuno
+from src.char.Lingyang import Lingyang
 from src.char.Linnai import Linnai
 from src.char.Lucilla import Lucilla
 from src.char.Lucy import Lucy
+from src.char.Lumi import Lumi
 from src.char.Phrolova import Phrolova
 from src.char.Qingxiao import Qingxiao
 from src.char.Rebecca import Rebecca
 from src.char.ShoreKeeper import ShoreKeeper
 from src.char.Suisui import Suisui
+from src.char.Suoming import Suoming
 from src.char.Verina import Verina
+from src.char.Yangyang import Yangyang
 from src.char.YangYangSp import YangYangSp
 from src.task.BaseCombatTask import BaseCombatTask, NotInCombatException
 from src.task.AutoCombatTask import AutoCombatTask
@@ -58,6 +64,7 @@ class TestChar(TaskTestCase):
         combat.load_chars = lambda: events.append('load_chars')
         combat.switch_healer = lambda: events.append('switch_healer')
         combat.in_combat = lambda: False
+        combat.find_one = lambda *args, **kwargs: None
         combat.combat_end = lambda: events.append('combat_end')
         combat.wait_in_team_and_world = lambda **kwargs: events.append('wait_in_team')
 
@@ -80,6 +87,7 @@ class TestChar(TaskTestCase):
         combat.load_chars = lambda: events.append('load_chars')
         combat.switch_healer = lambda: events.append('switch_healer')
         combat.in_combat = lambda: False
+        combat.find_one = lambda *args, **kwargs: None
         combat.combat_end = lambda: events.append('combat_end')
         combat.wait_in_team_and_world = lambda **kwargs: events.append('wait_in_team')
 
@@ -159,6 +167,18 @@ class TestChar(TaskTestCase):
         self.assertEqual(BaseChar(None, 0, char_type=CharType.SUB_DPS, buff_time=11).buff_time, 11)
         self.assertEqual(char_dict[Labels.char_mortefi]['char_type'], CharType.SUB_DPS)
         self.assertEqual(char_dict[Labels.char_mortefi]['buff_time'], get_default_buff_time(CharType.SUB_DPS))
+        self.assertEqual(char_dict[Labels.char_aalto]['cls'], Aalto)
+        self.assertEqual(char_dict[Labels.char_aalto]['char_type'], CharType.SUB_DPS)
+        self.assertEqual(char_dict[Labels.char_aalto]['ring_index'], Elements.WIND)
+        self.assertEqual(char_dict[Labels.char_lingyang]['cls'], Lingyang)
+        self.assertEqual(char_dict[Labels.char_lingyang]['char_type'], CharType.MAIN_DPS)
+        self.assertEqual(char_dict[Labels.char_lingyang]['ring_index'], Elements.ICE)
+        self.assertEqual(char_dict[Labels.char_lumi]['cls'], Lumi)
+        self.assertEqual(char_dict[Labels.char_lumi]['char_type'], CharType.SUB_DPS)
+        self.assertEqual(char_dict[Labels.char_lumi]['ring_index'], Elements.ELECTRIC)
+        self.assertEqual(char_dict[Labels.char_yangyang]['cls'], Yangyang)
+        self.assertEqual(char_dict[Labels.char_yangyang]['char_type'], CharType.SUB_DPS)
+        self.assertEqual(char_dict[Labels.char_yangyang]['ring_index'], Elements.WIND)
         self.assertEqual(char_dict[Labels.char_chisa]['buff_time'], 20)
         self.assertEqual(char_dict[Labels.char_chisa2]['cls'], Chisa)
         self.assertEqual(char_dict[Labels.char_chisa2]['buff_time'], 20)
@@ -578,6 +598,91 @@ class TestChar(TaskTestCase):
         self.assertGreaterEqual(f_times[0] - task.animation_start, 0.2)
         self.assertTrue(all(later - earlier >= 0.1 for earlier, later in zip(f_times, f_times[1:])))
 
+    def test_click_resonance_stops_when_still_ready_after_press(self):
+        class Task:
+            in_liberation = False
+            skip_combat_check = False
+
+            def in_team(self):
+                return True, 0, 3
+
+            def next_frame(self):
+                time.sleep(0.01)
+
+            def click(self, *args, **kwargs):
+                pass
+
+            def sleep(self, *args, **kwargs):
+                pass
+
+        class StuckResonanceChar(BaseChar):
+            presses = 0
+
+            def check_combat(self):
+                pass
+
+            def resonance_available(self):
+                return True
+
+            def record_resonance_use(self):
+                pass
+
+            def send_resonance_key(self, *args, **kwargs):
+                self.presses += 1
+
+        char = StuckResonanceChar(Task(), 0)
+        with patch.dict(BaseChar.click_resonance.__globals__, {'RESONANCE_STILL_READY_TIME_OUT': 0.2}):
+            start = time.time()
+            clicked, _, _ = char.click_resonance()
+        self.assertTrue(clicked)
+        self.assertGreater(char.presses, 0)
+        self.assertLess(time.time() - start, 2)
+
+    def test_suisui_switches_once_after_resonance(self):
+        suisui = Suisui.__new__(Suisui)
+        suisui.should_heavy = False
+        suisui.has_intro = False
+        switches = []
+        suisui.switch_next_char = lambda *args, **kwargs: switches.append(1)
+        suisui.forte3_available = lambda: False
+        suisui.forte2_available = lambda: False
+        suisui.cycle_start = lambda: None
+        suisui.try_e = lambda: True
+        suisui.time_elapsed_accounting_for_freeze = lambda start, *args, **kwargs: 0
+
+        suisui.do_perform()
+
+        self.assertEqual(switches, [1])
+
+    def test_support_chain_without_intro_returns_to_main_dps(self):
+        class Task:
+            def time_elapsed_accounting_for_freeze(self, start, intro_motion_freeze=False):
+                if start < 0:
+                    return 10000
+                return time.time() - start
+
+        task = Task()
+        combat = AutoCombatTask.__new__(AutoCombatTask)
+        main_dps = BaseChar(task, 0, char_type=CharType.MAIN_DPS)
+        healer = BaseChar(task, 1, char_type=CharType.HEALER)
+        other_healer = BaseChar(task, 2, char_type=CharType.HEALER)
+        combat.chars = [main_dps, healer, other_healer]
+
+        # First hand-off between unbuffed supports is still allowed.
+        self.assertEqual(combat._choose_switch_target(healer, False), other_healer)
+        combat._record_switch_chain(healer, other_healer, False)
+        # The second one in a row goes back to the main DPS.
+        self.assertEqual(combat._choose_switch_target(other_healer, False), main_dps)
+        # An intro still hands over to the unbuffed support.
+        self.assertEqual(combat._choose_switch_target(other_healer, True), healer)
+
+        combat._record_switch_chain(other_healer, main_dps, False)
+        self.assertEqual(combat._choose_switch_target(healer, False), other_healer)
+        combat._record_switch_chain(main_dps, healer, False)
+        self.assertEqual(combat.support_chain_without_intro, 0)
+        combat._record_switch_chain(healer, other_healer, True)
+        self.assertEqual(combat.support_chain_without_intro, 0)
+
     def test_click_resonance_click_f_can_be_disabled(self):
         class Task:
             in_liberation = False
@@ -795,6 +900,30 @@ class TestChar(TaskTestCase):
         combat._apply_intro_flags(healer, current, True)
         self.assertTrue(current.has_intro)
         self.assertFalse(current.has_sub_dps_intro)
+
+    def test_farm_echo_healer_returns_to_main_dps(self):
+        class Task:
+            def time_elapsed_accounting_for_freeze(self, start, intro_motion_freeze=False):
+                if start < 0:
+                    return 10000
+                return time.time() - start
+
+        task = Task()
+        healer = BaseChar(task, 0, char_type=CharType.HEALER)
+        other_healer = BaseChar(task, 1, char_type=CharType.HEALER)
+        sub_dps = BaseChar(task, 1, char_type=CharType.SUB_DPS)
+        main_dps = BaseChar(task, 2, char_type=CharType.MAIN_DPS)
+
+        auto = AutoCombatTask.__new__(AutoCombatTask)
+        auto.chars = [healer, other_healer, main_dps]
+        self.assertEqual(auto._choose_switch_target(healer, False), other_healer)
+
+        farm = FarmEchoTask.__new__(FarmEchoTask)
+        farm.chars = [healer, other_healer, main_dps]
+        self.assertEqual(farm._choose_switch_target(healer, False), main_dps)
+
+        farm.chars = [healer, sub_dps, main_dps]
+        self.assertEqual(farm._choose_switch_target(healer, False), sub_dps)
 
     def _make_support_chisa(self, has_intro, buffed=False):
         class Task:
@@ -2100,6 +2229,18 @@ class TestChar(TaskTestCase):
         self.task.load_chars()
         self.assertTrue(len(self.task.chars) > 0)
         self.assertEqual(self.task.chars[0].name, 'Iuno')
+
+    def test_suoming_portrait(self):
+        with patch.object(self.task, 'char_config', {'Suoming DPS': False}):
+            self.task.do_reset_to_false()
+            self.set_image('ok_templates/61.png')
+            self.task.load_chars()
+            char = self.task.chars[0]
+            self.assertIsInstance(char, Suoming)
+            self.assertEqual(char.char_name, Labels.char_suoming)
+            self.assertEqual(char.char_type, CharType.SUB_DPS)
+            self.assertEqual(char.ring_index, Elements.ELECTRIC)
+            self.assertEqual(char.buff_time, 8)
 
     def test_luhesi_cd(self):
         self.task.do_reset_to_false()

@@ -704,6 +704,9 @@ msgstr "ヴェリーナ2凸"
 msgid "Chisa DPS"
 msgstr "千咲 アタッカー"
 
+msgid "Suoming DPS"
+msgstr "Suoming アタッカー"
+
 msgid "Nightmare: Hecate"
 msgstr ""
 
@@ -720,7 +723,7 @@ msgid "Use Liberation"
 msgstr ""
 
 msgid "Daily"
-msgstr ""
+msgstr "デイリー"
 
 msgid "Dungeon"
 msgstr ""
@@ -802,130 +805,17 @@ msgstr "テレポートするボスチャレンジ"
 msgid "From Top to Bottom, Starting with 1"
 msgstr "上から下へ、1から開始"
 
-msgid "Characters"
-msgstr "キャラクター"
-
-msgid "Character Code"
-msgstr "キャラクターコード"
-
-msgid "Use built in"
-msgstr "内蔵を使用"
-
-msgid "Use custom"
-msgstr "カスタムを使用"
-
-msgid "Ask AI"
-msgstr "AIに相談"
-
-msgid "How To"
-msgstr "使い方"
-
 msgid "Save"
 msgstr "保存"
-
-msgid "Custom code saved"
-msgstr "カスタムコードを保存しました"
-
-msgid "Unsaved changes"
-msgstr "未保存の変更"
-
-msgid "Unsaved Changes"
-msgstr "未保存の変更"
-
-msgid "Discard unsaved character code changes?"
-msgstr "未保存のキャラクターコードの変更を破棄しますか？"
-
-msgid "Saved and reloaded"
-msgstr "保存して再読み込みしました"
-
-msgid "Custom character code saved and reloaded."
-msgstr "カスタムキャラクターコードを保存して再読み込みしました。"
-
-msgid "Custom character code saved and reloaded for loaded characters."
-msgstr "読み込み済みのキャラクターにカスタムコードを保存して再読み込みしました。"
 
 msgid "Success"
 msgstr "成功"
 
-msgid "Using built in code"
-msgstr "内蔵コードを使用中"
-
-msgid "Built in character code selected."
-msgstr "内蔵キャラクターコードを選択しました。"
-
 msgid "Error"
 msgstr "エラー"
 
-msgid "Ask AI template copied. Paste it into an AI chatbot."
-msgstr "AI用テンプレートをコピーしました。AIチャットボットに貼り付けてください。"
-
-msgid "Copied"
-msgstr "コピー済み"
-
-msgid ""
-"Choose Use custom to edit a character's Python code. Use built-in mode to read and select the original code.\n"
-"\n"
-"Ask AI copies a prompt to the clipboard with the full current code at the top. Paste it into an AI chatbot, describe the change after 'I want to implement:', and ask it to return the full modified code.\n"
-"\n"
-"Paste the returned code back into this editor, review the highlighted changed lines, then click Save to apply changes."
-msgstr ""
-"カスタムを使用を選ぶと、キャラクターの Python コードを編集できます。内蔵モードでは元のコードを読み取り、選択できます。\n"
-"\n"
-"AIに相談は、現在の完全なコードを先頭に含むプロンプトをクリップボードにコピーします。AIチャットボットに貼り付け、'I want to implement:' の後に変更内容を書き、完全な修正済みコードを返すよう依頼してください。\n"
-"\n"
-"返されたコードをこのエディターに貼り付け、ハイライトされた変更行を確認してから、保存をクリックして変更を適用します。"
-
-msgid "How To Modify Character Code"
-msgstr "キャラクターコードの変更方法"
-
 msgid "Reset"
 msgstr "リセット"
-
-msgid "Reset Custom Code"
-msgstr "カスタムコードをリセット"
-
-msgid "Reset this character to built in code and remove the custom code?"
-msgstr "このキャラクターを内蔵コードに戻し、カスタムコードを削除しますか？"
-
-msgid ""
-"Custom code matches built in code. Removed custom code and switched to built"
-" in."
-msgstr "カスタムコードは内蔵コードと同じです。カスタムコードを削除し、内蔵に切り替えました。"
-
-msgid ""
-"Custom code matches built in code. Removed custom code, switched to built "
-"in, and reloaded loaded characters."
-msgstr "カスタムコードは内蔵コードと同じです。削除し、内蔵に切り替え、読み込み済みキャラクターを再読み込みしました。"
-
-msgid "Custom code reset to built in code."
-msgstr "カスタムコードを内蔵コードにリセットしました。"
-
-msgid "Custom code reset to built in code and reloaded for loaded characters."
-msgstr "カスタムコードを内蔵コードにリセットし、読み込み済みキャラクターに再読み込みしました。"
-
-msgid "Contribute Code"
-msgstr "コードを貢献"
-
-msgid "I want to implement:"
-msgstr "実装したい内容:"
-
-msgid "Please modify the full {class_name} character automation code above."
-msgstr "上記の {class_name} キャラクター自動化コード全体を修正してください。"
-
-msgid ""
-"Return only the complete modified Python code for the whole file, not a "
-"patch and not an explanation."
-msgstr "パッチや説明ではなく、ファイル全体の完全な修正済み Python コードのみを返してください。"
-
-msgid ""
-"Keep the class name as {class_name}. Preserve imports that are still needed."
-msgstr "クラス名は {class_name} のままにしてください。必要な import は残してください。"
-
-msgid ""
-"Use this BaseChar reference while reasoning about helper methods, task APIs,"
-" state, switching, cooldowns, and combat flow:"
-msgstr ""
-"ヘルパーメソッド、タスク API、状態、切り替え、クールダウン、戦闘フローを検討する際は、この BaseChar リファレンスを使用してください:"
 
 msgid "Rover: Spectro"
 msgstr "漂泊者・回折"
@@ -1144,8 +1034,8 @@ msgstr "破棄済み音骸が1000個超なら融合"
 msgid "Additional Tasks to Run After Daily Task"
 msgstr "デイリータスク後に実行する追加タスク"
 
-msgid "Select optional tasks. Nightmare Nest runs before stamina farming to help complete the daily task; the other tasks run afterward."
-msgstr "任意のタスクを選択します。悪夢の巣はデイリー達成を補助するためスタミナ消費前に実行し、その他のタスクはその後に実行します。"
+msgid "Nightmare Nest runs after stamina farming. If Tacet Suppression yielded rewards, daily rewards are claimed before Nightmare Nest."
+msgstr "悪夢の巣はスタミナを消費した後に実行します。無音区で報酬を獲得した場合は、悪夢の巣に入る前にデイリー報酬を受け取ります。"
 
 msgid "Teleport and Farm 4C Echo requires \"Teleport to Boss\" to be enabled in Farm Echo Task."
 msgstr "「テレポートしてコスト4音骸を収集」を実行するには、音骸収集タスクの「ボスへテレポート」を有効にしてください。"
@@ -1237,23 +1127,8 @@ msgstr "ゲームとokwwの言語は簡体字/繁体字中国語、解像度は1
 msgid "Switch to Healer before and after Combat"
 msgstr "戦闘前後にヒーラーへ切り替える"
 
-msgid "All fields are required."
-msgstr "すべての項目を入力してください。"
-
 msgid "Author"
 msgstr "作者"
-
-msgid "Choose Export Folder"
-msgstr "エクスポート先フォルダーを選択"
-
-msgid "Confirm Import"
-msgstr "インポートを確認"
-
-msgid "Create Team"
-msgstr "チームを作成"
-
-msgid "Create or import a team to edit character code."
-msgstr "キャラクターコードを編集するには、チームを作成またはインポートしてください。"
 
 msgid "Description"
 msgstr "説明"
@@ -1261,113 +1136,14 @@ msgstr "説明"
 msgid "Export"
 msgstr "エクスポート"
 
-msgid "Export Team"
-msgstr "チームをエクスポート"
-
-msgid "Import"
-msgstr "インポート"
-
-msgid "Import Team"
-msgstr "チームをインポート"
-
-msgid "Importing will override the local code for this team."
-msgstr "インポートすると、このチームのローカルコードが上書きされます。"
-
-msgid "Invalid Team Archive"
-msgstr "無効なチームアーカイブ"
-
-msgid "Missing Information"
-msgstr "情報が不足しています"
-
-msgid "Modified"
-msgstr "更新日時"
-
-msgid "Name"
-msgstr "名前"
-
 msgid "No shared code is available for this team."
 msgstr "このチームで共有されているコードはありません。"
-
-msgid "Reset Character Code"
-msgstr "キャラクターコードをリセット"
-
-msgid "Reset this character to built in code for this team?"
-msgstr "このチームのキャラクターを組み込みコードに戻しますか？"
-
-msgid "Reset to Built In"
-msgstr "組み込みコードに戻す"
-
-msgid "Save changes before exporting."
-msgstr "エクスポートする前に変更を保存してください。"
-
-msgid "Select 3 different characters"
-msgstr "異なるキャラクターを3人選択"
 
 msgid "Size"
 msgstr "サイズ"
 
-msgid "Team"
-msgstr "チーム"
-
-msgid "Team Workshop"
-msgstr "チームワークショップ"
-
-msgid "Team character code saved and reloaded for the matching team."
-msgstr "チーム用キャラクターコードを保存し、一致するチームに再読み込みしました。"
-
-msgid "Team character code saved."
-msgstr "チーム用キャラクターコードを保存しました。"
-
-msgid "Team created."
-msgstr "チームを作成しました。"
-
-msgid "Team exported to {path}"
-msgstr "チームを {path} にエクスポートしました"
-
-msgid "Team imported and reloaded for the matching team."
-msgstr "チームをインポートし、一致するチームに再読み込みしました。"
-
-msgid "Team imported."
-msgstr "チームをインポートしました。"
-
-msgid "Teams"
-msgstr "チーム"
-
-msgid "The archive is for a different team."
-msgstr "このアーカイブは別のチーム用です。"
-
-msgid "Upload Team"
-msgstr "チームをアップロード"
-
 msgid "Version"
 msgstr "バージョン"
-
-msgid "Workshop"
-msgstr "ワークショップ"
-
-msgid "Workshop Error"
-msgstr "ワークショップエラー"
-
-msgid "Workshop archive is too large."
-msgstr "ワークショップのアーカイブが大きすぎます。"
-
-msgid "Workshop download URL is invalid."
-msgstr "ワークショップのダウンロード URL が無効です。"
-
-msgid "Zip files (*.zip)"
-msgstr "ZIP ファイル (*.zip)"
-
-msgid "Workshop response is too large."
-msgstr "ワークショップの応答が大きすぎます。"
-
-msgid "Workshop returned invalid JSON."
-msgstr "ワークショップから無効な JSON が返されました。"
-
-msgid "Workshop response is invalid."
-msgstr "ワークショップの応答が無効です。"
-
-msgid "Workshop returned a different team."
-msgstr "ワークショップから別のチームが返されました。"
 
 msgid "Cancel"
 msgstr "キャンセル"
@@ -1375,23 +1151,1028 @@ msgstr "キャンセル"
 msgid "Close"
 msgstr "閉じる"
 
-msgid "{team_name} - Team Workshop"
-msgstr "{team_name} - チームワークショップ"
-
-msgid "Delete Team"
-msgstr "チームを削除"
-
-msgid "Permanently delete the team {team}?"
-msgstr "チーム {team} を完全に削除しますか？"
-
-msgid "Team deleted."
-msgstr "チームを削除しました。"
-
 msgid "JingRan"
 msgstr "景燃"
+
+msgid "Multi Account Config Task"
+msgstr "複数アカウント設定タスク"
+
+msgid "Log in to accounts in card order and run tasks with independent configurations"
+msgstr "カードの順番でアカウントにログインし、個別の設定でタスクを実行します"
 
 msgid "Special Nightmare"
 msgstr "特異悪夢"
 
 msgid "Which Special Nightmare to Teleport"
 msgstr "テレポートする特異悪夢"
+
+
+msgid "Failed to read game assets quality config. Starting with HD assets."
+msgstr "ゲームアセットの品質設定を読み取れませんでした。HDアセットで起動します。"
+
+msgid "Roccia C6"
+msgstr "ロココ 6凸（メインアタッカー）"
+
+#, python-brace-format
+msgid "could not find char {index} {info} {highest_confidence}"
+msgstr "キャラクターを認識できません: {index} {info} {highest_confidence}"
+
+msgid "can not open wheel"
+msgstr "ツールホイールを開けません"
+
+msgid "on_combat_check failed"
+msgstr "戦闘状態の確認に失敗しました"
+
+#, python-brace-format
+msgid "enter combat {has_lavitator}"
+msgstr "戦闘開始、浮遊状態: {has_lavitator}"
+
+msgid "Target enemy failed, please disable Nvidia/AMD Filter or Sharpening!"
+msgstr "敵のロックオンに失敗しました。Nvidia/AMD のフィルターやシャープ化を無効にしてください！"
+
+msgid "Characters dead"
+msgstr "キャラクターが戦闘不能になりました"
+
+msgid "click m to open the map"
+msgstr "M キーでマップを開きます"
+
+msgid "Abyss start prompt disappeared, force enter combat"
+msgstr "深淵の開始表示が消えたため、戦闘を開始します"
+
+msgid "Can not find a teleport to heal"
+msgstr "回復用の転送ポイントが見つかりません"
+
+msgid "Can not find the travel button"
+msgstr "ファストトラベルボタンが見つかりません"
+
+msgid "raise_not_in_combat char dead"
+msgstr "キャラクターが戦闘不能のため、戦闘を終了します"
+
+msgid "wait condition failed while walking"
+msgstr "移動中の待機条件を満たせませんでした"
+
+#, python-brace-format
+msgid "set_key {key} to {name}"
+msgstr "キー {key} を {name} として認識しました"
+
+msgid "Could not reach the Abyss challenge start"
+msgstr "深淵チャレンジの開始地点に到達できません"
+
+msgid "Could not load the Abyss team"
+msgstr "深淵のチームを読み込めません"
+
+#, python-brace-format
+msgid "loaded chars success {c} {confidence}"
+msgstr "キャラクターを読み込みました: {c}、信頼度: {confidence}"
+
+msgid "start walk_to_treasure"
+msgstr "報酬へ移動します"
+
+#, python-brace-format
+msgid "angle: {my_angle}, to_turn: {to_turn}"
+msgstr "現在の角度: {my_angle}、回転量: {to_turn}"
+
+#, python-brace-format
+msgid "open_boss_book {name}"
+msgstr "残像探しを開きます: {name}"
+
+#, python-brace-format
+msgid "click {book_key} to open the book"
+msgstr "{book_key} キーでガイドブックを開きます"
+
+msgid "zoom map to max"
+msgstr "マップを最大まで拡大します"
+
+#, python-brace-format
+msgid "Can not find {feature} on minimap"
+msgstr "ミニマップに {feature} が見つかりません"
+
+#, python-brace-format
+msgid "changed direction {angle} {current_direction} -> {new_direction}"
+msgstr "方向転換 {angle}: {current_direction} -> {new_direction}"
+
+msgid "monthly_card found click"
+msgstr "月パス報酬を検出したため、受け取ります"
+
+#, python-brace-format
+msgid "send {book_key} key to open"
+msgstr "{book_key} キーで開きます"
+
+msgid "send f2 key mouse key to open the book"
+msgstr "F2 キーとマウス操作でガイドブックを開きます"
+
+msgid "can't find boss_proceed"
+msgstr "チャレンジへ進むボタンが見つかりません"
+
+msgid "find_function not found, change to opposite direction"
+msgstr "操作表示が見つからないため、反対方向へ移動します"
+
+msgid "cant find the f to enter"
+msgstr "入場用の F 操作表示が見つかりません"
+
+msgid "can not walk to treasure!"
+msgstr "報酬まで移動できません！"
+
+#, python-brace-format
+msgid "yolo found echo {echos}"
+msgstr "YOLO が音骸を検出しました: {echos}"
+
+msgid "Close the notice!"
+msgstr "お知らせを閉じます！"
+
+msgid "Game update completed; the game will restart"
+msgstr "ゲームの更新が完了しました。再起動します"
+
+#, python-brace-format
+msgid "start_device end {result}"
+msgstr "デバイスの起動が完了しました: {result}"
+
+msgid "must be in game world and in teams"
+msgstr "ゲームのオープンワールドでチームを編成してください"
+
+msgid "not on the wall, stop running"
+msgstr "壁から離れたため、走るのを止めます"
+
+msgid "on the wall, start running"
+msgstr "壁にいるため、走り始めます"
+
+msgid "Click the Agree button!"
+msgstr "同意ボタンを押します！"
+
+#, python-brace-format
+msgid "Click Start Game! {start}"
+msgstr "ゲーム開始を押します！ {start}"
+
+#, python-brace-format
+msgid "wait_login {switch_login} {boxes}"
+msgstr "ログインを待機中: {switch_login} {boxes}"
+
+msgid "can't find boss_proceed after scroll"
+msgstr "スクロール後もチャレンジへ進むボタンが見つかりません"
+
+msgid "Click the Login button!"
+msgstr "ログインボタンを押します！"
+
+#, python-brace-format
+msgid "unknown_lang {name}"
+msgstr "未対応の言語: {name}"
+
+msgid "Start after filtering Echoes on the bag's Echo screen!"
+msgstr "バッグの音骸画面で絞り込んでから開始してください！"
+
+#, python-brace-format
+msgid ""
+"No more Echoes to modify. Finished! Enhanced: {total}, matching: {matching}"
+msgstr "変更できる音骸がありません。完了！強化: {total}、条件一致: {matching}"
+
+msgid "Cannot find the current main stat!"
+msgstr "現在のメインステータスが見つかりません！"
+
+msgid "The target stat matches the current stat. Change the Echo filter!"
+msgstr "目標と現在のステータスが同じです。音骸の絞り込み条件を変更してください！"
+
+#, python-brace-format
+msgid "Cannot open screenshot folder: {e}"
+msgstr "スクリーンショットフォルダーを開けません: {e}"
+
+msgid "check weekly garden"
+msgstr "週間の楽園タスクを確認します"
+
+msgid "check discarded echo"
+msgstr "破棄対象の音骸を確認します"
+
+msgid "battle pass"
+msgstr "先駆ラジオの報酬を受け取ります"
+
+msgid "open_daily"
+msgstr "デイリー任務を開きます"
+
+msgid "claim daily reward via  coordinate"
+msgstr "座標指定でデイリー報酬を受け取ります"
+
+msgid "weekly garden not completed, run GardenTask"
+msgstr "週間の楽園タスクが未完了のため、実行します"
+
+msgid "can not battle pass, maybe ended"
+msgstr "先駆ラジオの報酬を受け取れません。終了した可能性があります"
+
+msgid "no_boss_proceed, click claim"
+msgstr "移動ボタンがないため、受け取りを押します"
+
+msgid "weekly garden already completed"
+msgstr "週間の楽園タスクは完了済みです"
+
+msgid "GardenTask Failed"
+msgstr "楽園タスクに失敗しました"
+
+msgid "MergeEchoTask Failed"
+msgstr "音骸合成タスクに失敗しました"
+
+msgid "NightmareNestTask Failed"
+msgstr "ナイトメアの巣タスクに失敗しました"
+
+msgid "farm_domain: death recovered, re-enter from F2 book"
+msgstr "素材周回: 復活したため、F2 のガイドブックから入り直します"
+
+msgid "\"self.stamina_once\" must be override"
+msgstr "self.stamina_once をオーバーライドする必要があります"
+
+#, python-brace-format
+msgid ""
+"farm_domain: exceeded recovery retries ({max_recovery_retries}), stop "
+"farming"
+msgstr "素材周回: 復帰の再試行上限（{max_recovery_retries}）を超えたため、停止します"
+
+msgid "farm_in_domain: death recovered, exiting domain"
+msgstr "秘境内周回: 復活したため、秘境から退出します"
+
+msgid "Does not meet the requirements; discarding"
+msgstr "条件を満たさないため、破棄します"
+
+msgid "Succeeded and locked"
+msgstr "成功し、ロックしました"
+
+msgid "The first substat must be valid; discarding"
+msgstr "最初のサブステータスが有効でないため、破棄します"
+
+msgid "Not enough remaining slots for the required valid substats; discarding"
+msgstr "残り枠では必要な有効サブステータス数に届かないため、破棄します"
+
+msgid "Failed to discard!"
+msgstr "破棄に失敗しました！"
+
+msgid "Failed to lock!"
+msgstr "ロックに失敗しました！"
+
+msgid "Matching Echo found; task paused"
+msgstr "条件に合う音骸が見つかったため、タスクを一時停止しました"
+
+#, python-brace-format
+msgid ""
+"No more Echoes to enhance. Finished! Enhanced: {total}, matching: {matching}"
+msgstr "強化できる音骸がありません。完了！強化: {total}、条件一致: {matching}"
+
+#, python-brace-format
+msgid "ocr values: {texts}"
+msgstr "OCR 認識結果: {texts}"
+
+#, python-brace-format
+msgid ""
+"Cannot obtain both CRIT stats ({missing_crit} missing, {remaining_slots} "
+"slots left); discarding"
+msgstr "クリティカル2種を揃えられません（不足: {missing_crit}、残り枠: {remaining_slots}）。破棄します"
+
+#, python-brace-format
+msgid "Combined CRIT score {total_score:.1f} < {minimum}; discarding"
+msgstr "クリティカル合計 {total_score:.1f} < {minimum} のため、破棄します"
+
+msgid "Cannot determine the Echo's discard state!"
+msgstr "音骸の破棄状態を確認できません！"
+
+msgid "Discarded successfully!"
+msgstr "破棄しました！"
+
+msgid "Cannot determine the Echo's lock state!"
+msgstr "音骸のロック状態を確認できません！"
+
+msgid "Locked successfully!"
+msgstr "ロックしました！"
+
+msgid "Enable staged material insertion in enhancement settings!"
+msgstr "強化設定で段階的な素材投入を有効にしてください！"
+
+msgid "Enable simultaneous tuning in enhancement settings!"
+msgstr "強化設定で同時チューニングを有効にしてください！"
+
+msgid "Cannot find Enhance and Tune!"
+msgstr "強化＆チューニングが見つかりません！"
+
+#, python-brace-format
+msgid "Invalid substat {p} before both CRIT stats; discarding"
+msgstr "クリティカル2種が揃う前に無効なサブステータス {p} が出たため、破棄します"
+
+#, python-brace-format
+msgid "First CRIT Rate {v} < {minimum}; discarding"
+msgstr "最初のクリティカル率 {v} < {minimum} のため、破棄します"
+
+#, python-brace-format
+msgid "First CRIT DMG {v} < {minimum}; discarding"
+msgstr "最初のクリティカルダメージ {v} < {minimum} のため、破棄します"
+
+#, python-brace-format
+msgid "in_realm: {_in_realm}"
+msgstr "秘境内: {_in_realm}"
+
+#, python-brace-format
+msgid "teleport_to_boss prepared as {walk_result}"
+msgstr "ボス転送の準備結果: {walk_result}"
+
+msgid "walk after boss teleport until combat or F"
+msgstr "ボス転送後、戦闘開始または F 表示まで移動します"
+
+msgid "Teleport to boss failed"
+msgstr "ボスへの転送に失敗しました"
+
+msgid "Teleport to boss failed: can not walk to combat or F"
+msgstr "ボス転送に失敗: 戦闘に入れず、F 表示も見つかりません"
+
+msgid "_has_treasure = True"
+msgstr "受け取り可能な報酬を検出しました"
+
+#, python-brace-format
+msgid "profile: {boss} {settings}"
+msgstr "ボス設定: {boss} {settings}"
+
+#, python-brace-format
+msgid "teleport_to_nearest_boss {box}"
+msgstr "最寄りのボスへ転送します: {box}"
+
+msgid "Teleport to boss failed: can not find F before entering realm"
+msgstr "ボス転送に失敗: 秘境入場前に F 表示が見つかりません"
+
+#, python-brace-format
+msgid "Can not find boss level {boss_level}"
+msgstr "ボスのレベル {boss_level} が見つかりません"
+
+#, python-brace-format
+msgid "teleport_to_nearest_boss {aim_boss}"
+msgstr "最寄りのボスへ転送します: {aim_boss}"
+
+msgid "Can not find the boss octagon on map"
+msgstr "マップにボスの八角形マーカーが見つかりません"
+
+msgid "scroll_and_click_buttons"
+msgstr "スクロールしてボタンを押します"
+
+msgid "start wait in combat"
+msgstr "戦闘の待機を開始します"
+
+#, python-brace-format
+msgid "combat_wait_time: {combat_wait_time}"
+msgstr "戦闘待機時間: {combat_wait_time}"
+
+#, python-brace-format
+msgid "Night elapsed: {night_elapsed:.1f}s"
+msgstr "夜間の経過時間: {night_elapsed:.1f}秒"
+
+msgid "boss not found"
+msgstr "ボスが見つかりません"
+
+msgid "farm 4c: death recovered, teleport to boss again"
+msgstr "コスト4音骸周回: 復活したため、ボスへ再転送します"
+
+#, python-brace-format
+msgid "Unknown Teleport to Boss config: {teleport_to_boss}"
+msgstr "不明なボス転送設定: {teleport_to_boss}"
+
+#, python-brace-format
+msgid ""
+"farm 4c: exceeded recovery retries ({max_recovery_retries}), stop farming"
+msgstr "コスト4音骸周回: 復帰の再試行上限（{max_recovery_retries}）を超えたため、停止します"
+
+msgid "Farm failed after walking into boss combat, teleporting again"
+msgstr "ボス戦闘開始後に周回に失敗したため、再転送します"
+
+msgid "Fenrico teleport_to_nearest_boss failed"
+msgstr "フェンリコの最寄りボス転送に失敗しました"
+
+msgid "not in combat try click restart"
+msgstr "戦闘中でないため、再挑戦を押します"
+
+#, python-brace-format
+msgid "Loaded {loaded} from {total} Stars"
+msgstr "{total} 個の星マーカーから {loaded} 個を読み込みました"
+
+msgid "can not find my cords on big map!"
+msgstr "全体マップで現在位置を確認できません！"
+
+msgid "cannot find any stars, stop farming"
+msgstr "星マーカーが見つからないため、周回を停止します"
+
+#, python-brace-format
+msgid "reached star {star} {distance} {star_move_distance_threshold}"
+msgstr "星マーカー {star} に到達、距離: {distance}、閾値: {star_move_distance_threshold}"
+
+msgid "too far from next star, stop farming"
+msgstr "次の星マーカーが遠すぎるため、周回を停止します"
+
+msgid "Starting task"
+msgstr "タスクを開始します"
+
+msgid "On the main screen"
+msgstr "メイン画面です"
+
+msgid "Five-to-one merge completed!"
+msgstr "5個合成が完了しました！"
+
+#, python-brace-format
+msgid "keeps: {count} set_name: {set_name} keep: {keeps}"
+msgstr "保持数: {count}、セット: {set_name}、保持対象: {keeps}"
+
+msgid "Keep all; skipping"
+msgstr "すべて保持するため、スキップします"
+
+msgid "ATK% not selected; skipping step two"
+msgstr "攻撃力％が未選択のため、手順2をスキップします"
+
+#, python-brace-format
+msgid "Failed to recognize stat list! {choices}"
+msgstr "ステータス一覧を認識できません！ {choices}"
+
+#, python-brace-format
+msgid "Fewer than 5 Echoes in {set_name}"
+msgstr "{set_name} の音骸が5個未満です"
+
+#, python-brace-format
+msgid "Not in configuration: {set_name} {name}; selecting for merge!"
+msgstr "設定にない {set_name} {name} を合成対象にします！"
+
+#, python-brace-format
+msgid "Index out of range, max is {total_number}"
+msgstr "インデックスが範囲外です。最大値: {total_number}"
+
+msgid "Garden task completed; limit reached"
+msgstr "楽園タスク完了、上限に達しました"
+
+#, python-brace-format
+msgid "Garden current: {current}"
+msgstr "現在の楽園進捗: {current}"
+
+#, python-brace-format
+msgid "click {name} {confidence:.3f}"
+msgstr "{name} をクリック、信頼度: {confidence:.3f}"
+
+msgid "click garden_get_confirm"
+msgstr "楽園報酬の確認ボタンを押します"
+
+#, python-brace-format
+msgid "can not open bag with hotkey {hotkey}"
+msgstr "キー {hotkey} でバッグを開けません"
+
+msgid "All full batches of discarded Echoes have been merged."
+msgstr "破棄対象の音骸を全バッチ合成しました。"
+
+msgid "Must have 1000 discarded Echo to Run"
+msgstr "実行には破棄対象の音骸が1000個以上必要です"
+
+msgid "Add accounts and save the configuration first."
+msgstr "先にアカウントを追加して設定を保存してください。"
+
+#, python-brace-format
+msgid "ComboBox account switch failed; falling back to OCR: {error_type}"
+msgstr "コンボボックスでの切替に失敗したため、OCR に切り替えます: {error_type}"
+
+#, python-brace-format
+msgid "Account confirmation mismatch; retrying {attempt}/5"
+msgstr "アカウント確認が一致しません。再試行 {attempt}/5"
+
+#, python-brace-format
+msgid "Cannot confirm target account {account}; stopping login."
+msgstr "対象アカウント {account} を確認できないため、ログインを停止します。"
+
+#, python-brace-format
+msgid "{account} logged in successfully"
+msgstr "{account} のログインに成功しました"
+
+#, python-brace-format
+msgid "Failed to save account run history: {error}"
+msgstr "アカウントの実行履歴を保存できません: {error}"
+
+#, python-brace-format
+msgid "Account {account} not found in the login list"
+msgstr "ログイン一覧にアカウント {account} が見つかりません"
+
+msgid "ComboBox account selection had no effect."
+msgstr "コンボボックスのアカウント選択が反映されませんでした。"
+
+msgid "Current ComboBox account does not match the target."
+msgstr "コンボボックスの現在のアカウントが対象と一致しません。"
+
+msgid "Login successful; task is set to None, skipping."
+msgstr "ログイン成功。タスクが「なし」のため、スキップします。"
+
+msgid "click drop down no effect"
+msgstr "ドロップダウンを押しても反応がありません"
+
+msgid "opened gray_book_boss"
+msgstr "残像探しを開きました"
+
+msgid "go nightmare"
+msgstr "ナイトメアの巣へ向かいます"
+
+msgid "go nightmare scroll"
+msgstr "スクロールしてナイトメアの巣を探します"
+
+msgid "nightmare nest: combat detected after pickup"
+msgstr "ナイトメアの巣: 回収後に戦闘を検出しました"
+
+#, python-brace-format
+msgid "nightmare nest unreachable, skip this run: {cache_key}"
+msgstr "ナイトメアの巣に到達できないため、今回はスキップします: {cache_key}"
+
+msgid "nightmare nest unreachable, skip this run"
+msgstr "ナイトメアの巣に到達できないため、今回はスキップします"
+
+msgid "nightmare nest: death recovered, re-enter from F2 book"
+msgstr "ナイトメアの巣: 復活したため、F2 のガイドブックから入り直します"
+
+msgid "Captured echo during combat, skipping search."
+msgstr "戦闘中に音骸を吸収したため、探索をスキップします。"
+
+msgid "farm echo walk find true"
+msgstr "移動による音骸探索に成功しました"
+
+#, python-brace-format
+msgid "{count_box} is not complete"
+msgstr "{count_box} は未完了です"
+
+msgid "no echo collected, re-teleport to current nest as fallback"
+msgstr "音骸を回収できなかったため、現在の巣に再転送します"
+
+#, python-brace-format
+msgid "skip cached unreachable nightmare nest: {cache_key}"
+msgstr "到達不可として記録済みのナイトメアの巣をスキップします: {cache_key}"
+
+#, python-brace-format
+msgid "nightmare nest: died {deaths} times, skip this run: {cache_key}"
+msgstr "ナイトメアの巣: {deaths} 回戦闘不能になったため、今回はスキップします: {cache_key}"
+
+msgid "farm echo walk find true after re-teleport"
+msgstr "再転送後、移動による音骸探索に成功しました"
+
+#, python-brace-format
+msgid "click {click}"
+msgstr "{click} をクリックします"
+
+msgid "is not claim treasure, restart challenge"
+msgstr "報酬受け取り表示がないため、再挑戦します"
+
+msgid "farm_tacet: death recovered, re-enter from F2 book"
+msgstr "無音区周回: 復活したため、F2 のガイドブックから入り直します"
+
+#, python-brace-format
+msgid ""
+"farm_tacet: exceeded recovery retries ({max_recovery_retries}), stop farming"
+msgstr "無音区周回: 復帰の再試行上限（{max_recovery_retries}）を超えたため、停止します"
+
+#, python-brace-format
+msgid "Garden finished: {texts}"
+msgstr "楽園タスク終了: {texts}"
+
+#, python-brace-format
+msgid "Task is not registered or has been removed: {module}.{class_name}"
+msgstr "タスクが未登録か削除されています: {module}.{class_name}"
+
+msgid "accounts must be a list of accounts."
+msgstr "accounts はアカウントのリストである必要があります。"
+
+msgid "Account configuration must be an object."
+msgstr "アカウント設定はオブジェクトである必要があります。"
+
+msgid ""
+"Use the login list text with all * removed as the account ID; it must not be"
+" empty or have leading or trailing spaces."
+msgstr "ログイン一覧の文字列から * をすべて除いたものをIDにしてください。空欄や前後の空白は使用できません。"
+
+#, python-brace-format
+msgid "Duplicate account ID {account}; change it before saving."
+msgstr "アカウントID {account} が重複しています。変更してから保存してください。"
+
+#, python-brace-format
+msgid "Enabled state for account {account} must be a boolean."
+msgstr "アカウント {account} の有効状態は真偽値である必要があります。"
+
+#, python-brace-format
+msgid "Account {account} is missing its task field; select a task or None."
+msgstr "アカウント {account} のタスク欄がありません。タスクまたは「なし」を選択してください。"
+
+msgid "Task reference must contain module and class."
+msgstr "タスク参照には module と class が必要です。"
+
+msgid ""
+"Multi-account configuration cannot select itself or the legacy multi-account"
+" task."
+msgstr "複数アカウント設定では、自身や旧複数アカウントタスクを選択できません。"
+
+#, python-brace-format
+msgid "Task configuration for account {account} must be an object."
+msgstr "アカウント {account} のタスク設定はオブジェクトである必要があります。"
+
+msgid "Account run history must be an object."
+msgstr "アカウントの実行履歴はオブジェクトである必要があります。"
+
+msgid "Invalid account run history format."
+msgstr "アカウントの実行履歴の形式が無効です。"
+
+msgid "Multi-account configuration is missing the accounts list."
+msgstr "複数アカウント設定に accounts リストがありません。"
+
+msgid "Multi-account configuration"
+msgstr "複数アカウント設定"
+
+msgid "Configuration saved"
+msgstr "設定を保存しました"
+
+msgid "No remaining account to run; finishing multi-account daily task"
+msgstr "実行するアカウントがないため、複数アカウントのデイリータスクを終了します"
+
+#: config.py
+msgid "Wuthering Waves"
+msgstr "鳴潮"
+
+#: src/task/MergeEchoTask.py src/task/EnhanceEchoTask.py
+#: src/task/ChangeEchoTask.py
+msgid "Echo Management"
+msgstr "音骸管理"
+
+#: src/task/MultiAccountDailyTask.py src/task/MultiAccountConfigTask.py
+msgid "Multi-account"
+msgstr "複数アカウント"
+
+#: src/task/DailyTask.py src/task/FarmEchoTask.py src/task/ForgeryTask.py
+#: src/task/GardenTask.py src/task/NightmareNestTask.py
+#: src/task/SimulationTask.py
+#: src/task/TacetTask.py
+msgid "Daily Activities"
+msgstr "デイリー・イベント"
+
+#: src/task/CultivationTask.py
+msgid "Cultivation Resource Farm"
+msgstr "育成素材周回"
+
+#: src/task/CultivationTask.py
+msgid "Farm Ascension and Skill Materials for the selected Guidebook cultivation target. Skill Materials allow 3 reward claims per week. Simplified Chinese, 16:9. Uses current Waveplates only."
+msgstr "ソラリスガイドで選択した育成目標に従い、共鳴者の突破素材とスキル強化素材を周回で集めます。スキル強化素材は週 3 回まで報酬を受け取れます。簡体字中国語と 16:9 に対応。現在の結晶波長板のみを使用します。"
+#: src/task/CultivationTask.py
+msgid "Ascension Materials"
+msgstr "共鳴者の突破素材"
+msgid "Skill Materials"
+msgstr "スキル強化素材"
+msgid "Per-account Configuration"
+msgstr "アカウント別設定"
+
+msgid "Account Configuration"
+msgstr "アカウント設定"
+
+msgid "Configure Accounts"
+msgstr "アカウントを設定"
+
+msgid "Save and Close"
+msgstr "保存して閉じる"
+
+msgid ""
+"Configure tasks separately for each account. When disabled, run the original"
+" multi-account daily task."
+msgstr "アカウントごとにタスクを設定します。無効の場合は従来の複数アカウントデイリータスクを実行します。"
+
+msgid "Edit account order, enabled accounts, tasks and task settings."
+msgstr "アカウントの順序、有効状態、実行タスクとタスク設定を編集します。"
+
+msgid "Rahai Blocks (Score Mode)"
+msgstr "ラハイロブロック（スコアモード）"
+
+msgid ""
+"Open the score board before starting. Keep the PC game in the foreground "
+"while the task plays."
+msgstr "開始前にスコアモードの盤面を開き、実行中はPC版ゲームを最前面にしてください。"
+
+#: src/task/CultivationTask.py
+msgid "Combat exceeded {seconds} seconds. Stopped. Check the team and retry."
+msgstr "戦闘が{seconds}秒を超えました。停止しました。チームを確認して再試行してください。"
+
+#: src/task/CultivationTask.py
+msgid "Failed to read {label}. Stopped. Check the game screen and retry."
+msgstr "{label}の認識に失敗しました。停止しました。ゲーム画面を確認して再試行してください。"
+
+#: src/task/CultivationTask.py
+msgid "Cultivation target page did not open. Select a cultivation target in the Guidebook."
+msgstr "育成目標ページを開けませんでした。ソラリスガイドで育成目標を選択してください。"
+
+#: src/task/CultivationTask.py
+msgid "Current Waveplates"
+msgstr "現在の結晶波長板"
+
+#: src/task/CultivationTask.py
+msgid "Remaining Waveplates on the result screen"
+msgstr "結算画面の残り結晶波長板"
+
+#: src/task/CultivationTask.py
+msgid "{material} quantities"
+msgstr "{material}の数量"
+
+#: src/task/CultivationTask.py
+msgid "{material} quantities changed. Stopped. Run the task again."
+msgstr "{material}の数量が変化しました。停止しました。タスクを再実行してください。"
+
+#: src/task/CultivationTask.py
+msgid "Weekly claims left for Skill Materials not recognized. Stopped. Check the cultivation target."
+msgstr "スキル強化素材の今週の残り受取回数を認識できません。停止しました。育成目標を確認してください。"
+
+#: src/task/CultivationTask.py
+msgid "Material details"
+msgstr "育成素材の詳細"
+
+#: src/task/CultivationTask.py
+msgid "Material inventory does not match the cultivation page. Stopped. Check the cultivation target."
+msgstr "素材の所持数が育成ページと一致しません。停止しました。育成目標を確認してください。"
+
+#: src/task/CultivationTask.py
+msgid "Met"
+msgstr "達成済み"
+
+#: src/task/CultivationTask.py
+msgid "{count} missing"
+msgstr "不足 {count} 個"
+
+#: src/task/CultivationTask.py
+msgid ", {count} weekly claims left"
+msgstr "、今週の残り受取 {count} 回"
+
+#: src/task/CultivationTask.py
+msgid "{owned}/{required}, {state}"
+msgstr "{owned}/{required}、{state}"
+
+#: src/task/CultivationTask.py
+msgid "Material: {name}, owned {owned}, required {required}, {state}"
+msgstr "育成素材：{name}、所持 {owned}、必要 {required}、{state}"
+
+#: src/task/CultivationTask.py
+msgid "{material} row is missing. Stopped. Check the cultivation target."
+msgstr "{material}の行が消えました。停止しました。育成目標を確認してください。"
+
+#: src/task/CultivationTask.py
+msgid "Team page did not open. Stopped. Check the selected challenge."
+msgstr "編成画面を開けませんでした。停止しました。選択した挑戦を確認してください。"
+
+#: src/task/CultivationTask.py
+msgid "Echo pickup incomplete, continuing to claim materials: {error}"
+msgstr "音骸の回収が完了しませんでした。素材の受け取りを続行します：{error}"
+
+#: src/task/CultivationTask.py
+msgid "Claim costs {cost} Waveplates, expected {expected}. Stopped."
+msgstr "報酬の消費は {cost} 点、想定は {expected} 点でした。停止しました。"
+
+#: src/task/CultivationTask.py
+msgid "Reward chest not found. Stopped. Make sure the battle has ended."
+msgstr "報酬箱が見つかりません。停止しました。戦闘が終了しているか確認してください。"
+
+#: src/task/CultivationTask.py
+msgid "Claim dialog did not open. Stopped. Check the reward chest."
+msgstr "報酬受け取りの確認ダイアログを開けませんでした。停止しました。報酬箱を確認してください。"
+
+#: src/task/CultivationTask.py
+msgid "Waveplates below {cost}. Claim cancelled."
+msgstr "結晶波長板が {cost} 点未満です。受け取りをキャンセルしました。"
+
+#: src/task/CultivationTask.py
+msgid "Claim result not confirmed. Stopped. Check the rewards before running again."
+msgstr "報酬の受け取り結果を確認できません。停止しました。報酬を確認してから再実行してください。"
+
+#: src/task/CultivationTask.py
+msgid "Unexpected cultivation material count. Stopped. Check the cultivation target."
+msgstr "育成目標の素材数が異常です。停止しました。育成目標を確認してください。"
+
+#: src/task/CultivationTask.py
+msgid "Rewards not recognized. Stopped. Check the reward screen."
+msgstr "精算報酬を認識できません。停止しました。報酬画面を確認してください。"
+
+#: src/task/CultivationTask.py
+msgid "Reward material inventory"
+msgstr "報酬素材の所持数"
+
+#: src/task/CultivationTask.py
+msgid "Reward slot 5 is {name}, not a target material. Stopped. Check the rewards."
+msgstr "精算の5番目が{name}で、対象素材ではありません。停止しました。報酬を確認してください。"
+
+#: src/task/CultivationTask.py
+msgid "Unknown material in the reward inventory. Stopped. Check the rewards."
+msgstr "報酬の所持素材に未知の素材があります。停止しました。報酬を確認してください。"
+
+#: src/task/CultivationTask.py
+msgid "Reward inventory is lower than before the claim. Stopped. Check the materials."
+msgstr "報酬の所持数が受け取り前より少なくなっています。停止しました。素材を確認してください。"
+
+#: src/task/CultivationTask.py
+msgid "Target materials did not increase after the claim. Stopped. Check the rewards."
+msgstr "受け取り後に対象素材が増えていません。停止しました。報酬を確認してください。"
+
+#: src/task/CultivationTask.py
+msgid "Result screen closed before restarting. Stopped."
+msgstr "再挑戦前に結果画面が閉じました。停止しました。"
+
+#: src/task/CultivationTask.py
+msgid "Leaving the challenge timed out. Return to the open world manually."
+msgstr "挑戦からの退出がタイムアウトしました。手動でオープンワールドに戻ってください。"
+
+#: src/task/CultivationTask.py
+msgid "{material} has 0 weekly claims left, skipped"
+msgstr "{material}の今週の残り受取回数が 0 のため、スキップします"
+
+#: src/task/CultivationTask.py
+msgid "Stop Reason"
+msgstr "停止理由"
+
+#: src/task/CultivationTask.py
+msgid "Cultivation materials meet the target"
+msgstr "育成素材が目標を満たしました"
+
+#: src/task/CultivationTask.py
+msgid "Skill Materials have 0 weekly claims left"
+msgstr "スキル強化素材の今週の残り受取回数が 0 です"
+
+#: src/task/CultivationTask.py
+msgid "Waveplate budget from the task start is used up"
+msgstr "タスク開始時の結晶波長板の予算を使い切りました"
+
+#: src/task/CultivationTask.py
+msgid "Waveplates below {cost}"
+msgstr "結晶波長板が {cost} 点未満です"
+
+#: src/task/CultivationTask.py
+msgid "No material row enabled"
+msgstr "有効な素材行がありません"
+
+#: src/task/CultivationTask.py
+msgid "Challenge not completed, attempt {attempt}: {error}"
+msgstr "挑戦が完了していません。{attempt} 回目：{error}"
+
+#: src/task/CultivationTask.py
+msgid "Challenge failed 2 times in a row. Stopped. Check the team."
+msgstr "挑戦が2回連続で失敗しました。停止しました。編成を確認してください。"
+
+#: src/task/CultivationTask.py
+msgid "Cultivation target or inventory changed after a failed challenge. Stopped."
+msgstr "挑戦失敗後に育成目標または所持数が変化しました。停止しました。"
+
+#: src/task/CultivationTask.py
+msgid "Remaining Waveplates after the claim not confirmed. Stopped. Check the rewards."
+msgstr "受け取り後の残り結晶波長板を確認できません。停止しました。報酬を確認してください。"
+
+#: src/task/CultivationTask.py
+msgid "{material} weekly claims used up, row finished"
+msgstr "{material}の今週の残り受取回数を使い切りました。この行を終了します"
+
+#: src/task/CultivationTask.py
+msgid "This task supports Simplified Chinese and 16:9 only. Adjust and retry."
+msgstr "このタスクは簡体字中国語と 16:9 のみに対応しています。設定を調整して再試行してください。"
+
+#: src/task/CultivationTask.py
+msgid "Failed to return to the open world. Exit manually: {error}"
+msgstr "オープンワールドへの復帰に失敗しました。手動で退出してください：{error}"
+
+#: src/task/CultivationTask.py
+msgid "Echo Set Tacet Suppression"
+msgstr "エコーセットの無音区"
+
+#: src/task/CultivationTask.py
+msgid "Echo Set Nightmare Nest"
+msgstr "エコーセットの悪夢の巣"
+
+#: src/task/CultivationTask.py
+msgid "Spend Waveplates on the echo set Tacet Suppression once no material row needs them."
+msgstr "素材行に結晶波片が不要になったら、残りでエコーセットの無音区を周回します。"
+
+#: src/task/CultivationTask.py
+msgid "Clear the echo set Nightmare Nest. Costs no Waveplates."
+msgstr "エコーセットの悪夢の巣をクリアします。結晶波片は消費しません。"
+
+#: src/task/CultivationTask.py
+msgid "Cultivation Target"
+msgstr "育成目標"
+
+#: src/task/CultivationTask.py
+msgid "Cultivation Target follows the Guidebook cultivation target and the Cultivation Resource Farm task settings (Simplified Chinese, 16:9)."
+msgstr "育成目標はガイドブックの育成目標と「育成素材周回」タスクの設定に従います（簡体字中国語、16:9）。"
+
+#: src/task/CultivationTask.py
+msgid "CultivationTask Failed"
+msgstr "育成素材周回に失敗しました"
+
+#: src/task/CultivationTask.py
+msgid "Echo set row disappeared. Stopped. Check the cultivation target."
+msgstr "エコーセットの行が見つかりません。停止しました。育成目標を確認してください。"
+
+#: src/task/CultivationTask.py
+msgid "Farm echo set Nightmare Nest {name} ({defeated}/{total})"
+msgstr "エコーセットの悪夢の巣 {name} を周回（{defeated}/{total}）"
+
+#: src/task/CultivationTask.py
+msgid "Farm echo set Tacet Suppression {name}"
+msgstr "エコーセットの無音区 {name} を周回"
+
+#: src/task/CultivationTask.py
+msgid "Farm the selected Guidebook cultivation target: Ascension and Skill Materials first, then the echo set Tacet Suppression with the remaining Waveplates. The echo set Nightmare Nest is always farmed. Simplified Chinese, 16:9."
+msgstr "ガイドブックの育成目標を周回します。突破素材とスキル素材を優先し、残りの結晶波片でエコーセットの無音区を周回します。エコーセットの悪夢の巣は常に周回します。簡体字中国語、16:9。"
+
+#: src/task/CultivationTask.py
+msgid "Nightmare Nest"
+msgstr "悪夢の巣"
+
+#: src/task/CultivationTask.py
+msgid "No Resonator material rows on the cultivation page"
+msgstr "育成ページに共鳴者素材の行がありません"
+
+#: src/task/CultivationTask.py
+msgid "No echo set Nightmare Nest on the cultivation page"
+msgstr "育成ページにエコーセットの悪夢の巣がありません"
+
+#: src/task/CultivationTask.py
+msgid "No echo set Tacet Suppression on the cultivation page"
+msgstr "育成ページにエコーセットの無音区がありません"
+
+#: src/task/CultivationTask.py
+msgid "Waveplates used on echo set Tacet Suppression"
+msgstr "結晶波片をエコーセットの無音区に使用しました"
+
+#: src/task/CultivationTask.py
+msgid "{name} already cleared ({defeated}/{total})"
+msgstr "{name} はクリア済み（{defeated}/{total}）"
+
+msgid "Timed out on the game login screen."
+msgstr "ゲームのログイン画面でタイムアウトしました。"
+
+msgid "Use Echo Box for Daily Echo"
+msgstr "音骸ボックスでデイリー用の音骸を獲得"
+
+msgid ""
+"When needed, use an Echo box from the Bag to obtain an Echo and complete "
+"daily activities."
+msgstr "必要に応じてバッグ内の音骸ボックスを使用し、音骸を獲得してデイリーを達成します。"
+
+#: src/task/EchoBoxMixin.py
+msgid "Echo box skipped: unsupported game language."
+msgstr "ゲームの言語が未対応のため、音骸ボックスをスキップします。"
+
+#: src/task/EchoBoxMixin.py
+msgid "Looking for an Echo box on the current page"
+msgstr "現在のページで音骸ボックスを検索中"
+
+#: src/task/EchoBoxMixin.py
+msgid "No Echo boxes found on the current page."
+msgstr "現在のページに音骸ボックスが見つかりません。"
+
+#: src/task/EchoBoxMixin.py
+msgid "Used one Echo box and verified its consumption."
+msgstr "音骸ボックスを1個使用し、消費を確認しました。"
+
+#: src/task/EchoBoxMixin.py
+msgid "Opening the Bag and locating the Special tab"
+msgstr "バッグを開いて「特殊」タブを検索中"
+
+#: src/task/EchoBoxMixin.py
+msgid "Scrolling the Bag category sidebar"
+msgstr "バッグのカテゴリ一覧をスクロール中"
+
+#: src/task/EchoBoxMixin.py
+msgid "Could not find the Special tab in the Bag."
+msgstr "バッグの「特殊」タブが見つかりません。"
+
+#: src/task/EchoBoxMixin.py
+msgid "Reading the item name and quantity"
+msgstr "アイテム名と所持数を読み取り中"
+
+#: src/task/EchoBoxMixin.py
+msgid ""
+"Echo box result is uncertain. Check the Bag before running again; no retry "
+"was sent."
+msgstr "音骸ボックスの使用結果を確認できません。再試行はしていません。再実行前にバッグを確認してください。"
+
+#: src/task/EchoBoxMixin.py
+msgid "Could not reliably read the item name and quantity. No box was used."
+msgstr "アイテム名と所持数を正確に読み取れないため、ボックスは使用していません。"
+
+#: src/task/EchoBoxMixin.py
+msgid "Could not uniquely locate an Echo box button."
+msgstr "音骸ボックスの操作ボタンを一意に特定できません。"
+
+#: src/task/EchoBoxMixin.py
+msgid "Using one Echo box"
+msgstr "音骸ボックスを1個使用中"
+
+#: src/task/EchoBoxMixin.py
+msgid "Keep the game in the foreground while scrolling the Bag categories."
+msgstr "バッグのカテゴリをスクロールする間は、ゲームを最前面にしてください。"
+
+#: src/task/DailyTask.py
+msgid "Checking daily activity after claiming rewards"
+msgstr "報酬受け取り後のデイリー活躍度を確認中"
+
+#: src/task/DailyTask.py
+msgid "Could not read daily activity. No Echo box was used."
+msgstr "デイリー活躍度を正確に読み取れないため、音骸ボックスは使用していません。"
+
+#: src/task/DailyTask.py
+msgid "Claiming daily rewards after using one Echo box"
+msgstr "音骸ボックスを1個使用した後のデイリー報酬を受け取り中"
+
+#: src/task/DailyTask.py
+msgid "Echo box daily completion failed; continuing daily tasks: {error}"
+msgstr "音骸ボックスによるデイリー補完に失敗しました。デイリータスクを続行します：{error}"
+
+#: src/task/DailyTask.py
+msgid "Could not return to the open world after the Echo box step: {error}"
+msgstr "音骸ボックスの操作後にフィールドへ戻れませんでした：{error}"
+
+#: src/task/DailyTask.py
+msgid "Cultivation Target requires Simplified Chinese; farming Tacet Suppression instead."
+msgstr "育成目標は簡体字中国語のみ対応しています。代わりに無音区を周回します。"

@@ -24,7 +24,7 @@ def method(file, owner, name, **env):
 
 
 budget_env = {}
-exec(compile((SOURCE/'src/task/StaminaBudget.py').read_text(), str(SOURCE/'src/task/StaminaBudget.py'), 'exec'), budget_env)
+exec(compile((SOURCE/'src/task/StaminaBudget.py').read_text(encoding='utf-8-sig'), str(SOURCE/'src/task/StaminaBudget.py'), 'exec'), budget_env)
 Budget = budget_env['StaminaBudget']
 
 
@@ -36,6 +36,7 @@ class Dead(Exception): pass
 
 
 class Probe:
+    tr = staticmethod(str)
     def __init__(self):
         self.actions = []
         self.stamina_once = 40
@@ -52,7 +53,8 @@ class Probe:
     def open_F2_book_and_get_stamina(self): return 240, 999, 1239
     def get_current_stamina_strict(self): return 240
     def teleport_into_domain(self, *a): self.actions.append('teleport')
-    def walk_until_f(self, *a, **k): pass
+    def rechallenge_domain(self, *a, **k): return True
+    def walk_until_f(self, *a, **k): return True
     def pick_f(self, *a, **k): pass
     def walk_to_treasure(self): pass
     def combat_once(self, *a, **k):
@@ -73,7 +75,7 @@ class ExtraReplay(unittest.TestCase):
                 for file, owner, name in [('BaseWWTask.py','BaseWWTask','use_stamina'),
                     ('DomainTask.py','DomainTask','farm_in_domain'),
                     ('DomainTask.py','DomainTask','farm_domain_with_recovery_loop')]:
-                    bind(task,file,owner,name,NotInCombatException=Dead,CharDeadException=Dead)
+                    bind(task,file,owner,name,NotInCombatException=Dead,CharDeadException=Dead, CannotFindException=LookupError, WaitFailedException=TimeoutError)
                 name = 'farm_forgery' if route == 'ForgeryTask' else 'farm_simulation'
                 bind(task,route+'.py',route,name)
                 budget = Budget(120)
@@ -96,6 +98,8 @@ class ExtraReplay(unittest.TestCase):
         task.click_relative = lambda *a,**k: None
         task.wait_click_skip_dialog_confirm = lambda: None
         bind(task,'BaseWWTask.py','BaseWWTask','use_stamina')
+        bind(task,'TacetTask.py','TacetTask','clear_tacet_and_reach_reward',WaitFailedException=TimeoutError)
+        task.rechallenge_tacet = lambda: task.actions.append('rechallenge')
         bind(task,'TacetTask.py','TacetTask','farm_tacet',CharRevivedException=Dead)
         budget = Budget(180)
         task.farm_tacet(daily=True,used_stamina=0,config=task.config,budget=budget)
@@ -121,7 +125,7 @@ class ExtraReplay(unittest.TestCase):
     def test_daily_entry_passes_one_configured_budget_without_deriving_must_use(self):
         modes = dict(CURRENT_STATE_INSPECTION='current',DAILY_PROGRESS_INSPECTION_ONLY='progress',
                      DAILY_REWARD_STATUS_INSPECTION_ONLY='reward',BATTLE_PASS_STATUS_INSPECTION_ONLY='pass',
-                     ADDITIONAL_TASKS='extra',AUTO_FARM_NIGHTMARE_NEST='nightmare')
+                     ADDITIONAL_TASKS='extra',AUTO_FARM_NIGHTMARE_NEST='nightmare', CULTIVATION_TARGET='cultivation', USE_ECHO_BOX_FOR_DAILY='Use Echo Box for Daily Echo')
         for route,name in [('tacet','farm_tacet'),('forgery','farm_forgery'),('simulation','farm_simulation')]:
             seen=[]
             task = Probe()
@@ -131,7 +135,7 @@ class ExtraReplay(unittest.TestCase):
             task.ensure_main=lambda **k:None
             task.open_daily=lambda:(120,False)
             task.claim_daily=task.claim_mail=task.claim_battle_pass=task.run_additional_tasks=lambda:None
-            def farm(**kwargs): seen.append(kwargs)
+            def farm(**kwargs): seen.append(kwargs); return 1
             task.get_task_by_class=lambda cls:types.SimpleNamespace(**{name:farm})
             run=method('DailyTask.py','DailyTask','run',configured_budget=budget_env['configured_budget'],
                        WWOneTimeTask=types.SimpleNamespace(run=lambda t:None),TacetTask=object,
@@ -194,5 +198,3 @@ class ExtraReplay(unittest.TestCase):
         self.assertNotIn('inspection', task.actions)
         TRACE['readonlyMonthlyClaim']=dict(actions=task.actions,monthlyClicks=task.monthly_clicks)
         self.assertEqual(task.monthly_clicks,0,'Read-only inspection reached original monthly-card claim clicks')
-
-

@@ -1,8 +1,7 @@
-import re
-
-
-from ok import Logger
+from ok import Logger, CannotFindException
+from ok.task.exceptions import WaitFailedException
 from src.task.BaseCombatTask import BaseCombatTask, NotInCombatException, CharDeadException
+from src.task.BaseWWTask import RECHALLENGE_TEXT
 from src.task.WWOneTimeTask import WWOneTimeTask
 
 logger = Logger.get_logger(__name__)
@@ -54,7 +53,7 @@ class DomainTask(WWOneTimeTask, BaseCombatTask):
         return self.get_stamina()
 
     def farm_domain_with_recovery_loop(self, must_use, teleport_into_domain_once, max_recovery_retries=3, *, budget=None):
-        """包装副本刷取循环：死亡恢复后自动从 F2 重新进入，并限制重试次数。"""
+        """刷本中断后从 F2 重新进入（保留我们的波片预算 budget 参数），并限制重试次数。"""
         recovery_retries = 0
         self.realm_entry_at_heal_point = False
         while True:
@@ -64,7 +63,7 @@ class DomainTask(WWOneTimeTask, BaseCombatTask):
             if budget is not None:
                 current = total = self.get_current_stamina_strict()
             if total < self.stamina_once or (budget is None and (total < must_use or (must_use == 0 and current < self.stamina_once))):
-                self.log_info('not enough stamina', notify=True)
+                self.log_info(self.tr('not enough stamina'), notify=True)
                 self.back()
                 return
             teleport_into_domain_once()
@@ -74,24 +73,52 @@ class DomainTask(WWOneTimeTask, BaseCombatTask):
                 return
             recovery_retries += 1
             if recovery_retries >= max_recovery_retries:
-                self.log_info(f'farm_domain: exceeded recovery retries ({max_recovery_retries}), stop farming',
+                self.log_info(self.tr('farm_domain: exceeded recovery retries ({max_recovery_retries}), stop farming').format(max_recovery_retries=max_recovery_retries),
                               notify=True)
                 self.make_sure_in_world()
                 return
-            self.log_info('farm_domain: death recovered, re-enter from F2 book')
-            self.realm_entry_at_heal_point = True  # 恢复后站在信标上, 从 F2 直接进本
+            if self.realm_entry_at_heal_point:
+                self.log_info(self.tr('farm_domain: death recovered, re-enter from F2 book'))
             self.sleep(1)
 
     def farm_in_domain(self, must_use=0, budget=None):
         """刷本循环；返回 (是否整段正常结束, 剩余 must_use)。
 
-        第二项在死亡提前退出时仍会带上本局内已扣过的额度，供外层恢复循环继续传参。
+        提前退出时保留剩余体力额度，供外层恢复循环继续刷取。
         """
         if self.stamina_once <= 0:
-            raise RuntimeError('"self.stamina_once" must be override')
+            raise RuntimeError(self.tr('"self.stamina_once" must be override'))
         self.info_incr('used stamina', 0)
+        rechallenging = False
         while True:
-            self.walk_until_f(time_out=4, backward_time=0, raise_if_not_found=True)
+            # On entry failure, recheck the recorded stamina budget before treating the domain as failed.
+            try:
+                if not self.walk_until_f(time_out=4, raise_if_not_found=not rechallenging):
+                    return self.recover_domain_rechallenge(must_use)
+            except CannotFindException:
+                # 注意：不能只靠 get_current_stamina_strict()。副本界面本来就不显示体力栏，
+                # 实测常抛 ValueError('waveplate_current_missing_or_conflicting')（11-21 18:05）。
+                # 11-26：两句判定原来都不带数值，复盘只看得到「不够」三个字，分不清是真没体力
+                # 还是读数读错了（当天 164/165/240 波片也打了这句）。补上实际值，一次 grep 就能定性。
+                if budget is not None and budget.remaining < self.stamina_once:
+                    self.log_info(self.tr('not enough stamina')
+                                  + f' (budget_remaining={budget.remaining}, stamina_once={self.stamina_once})',
+                                  notify=True)
+                    break
+                try:
+                    strict = self.get_current_stamina_strict()
+                except Exception:
+                    strict = None
+                if strict is not None and strict < self.stamina_once:
+                    self.log_info(self.tr('not enough stamina')
+                                  + f' (strict={strict}, stamina_once={self.stamina_once})', notify=True)
+                    break
+                # 预算和读数都说还有体力、但入口确实没有 F 提示：记录后正常退出，体力分配留到下一轮。
+                self.log_info(self.tr('domain entry has no F prompt; stop farming and keep the rest of the daily')
+                              + f' (strict={strict}, budget_remaining={getattr(budget, "remaining", None)}, '
+                                f'stamina_once={self.stamina_once})',
+                              notify=True)
+                break
             self.pick_f()
             try:
                 self.combat_once()
@@ -99,32 +126,45 @@ class DomainTask(WWOneTimeTask, BaseCombatTask):
                 self.walk_to_treasure()
                 self.pick_f(handle_claim=False)
             except (NotInCombatException, CharDeadException):
-                self.log_info('farm_in_domain: death recovered, exiting domain')
+                self.log_info(self.tr('farm_in_domain: death recovered, exiting domain'))
                 self.make_sure_in_world()
+                self.realm_entry_at_heal_point = True
                 return False, must_use
             can_continue, used = self.use_stamina(once=self.stamina_once, must_use=must_use, budget=budget)
             self.info_incr('used stamina', used)
             must_use -= used
             self.sleep(4)
             if not can_continue:
-                self.log_info("used all stamina")
+                self.log_info(self.tr('used all stamina'))
                 break
-            self.click(0.68, 0.84, after_sleep=1)  # farm again
-            if confirm := self.wait_feature(
-                    ['confirm_btn_hcenter_vcenter', 'confirm_btn_highlight_hcenter_vcenter'],
-                    raise_if_not_found=False,
-                    threshold=0.6,
-                    time_out=2):
-                self.click(0.49, 0.55, after_sleep=0.5)  # 点击不再提醒
-                self.click(confirm, after_sleep=0.5)
-                self.wait_click_feature(
-                    ['confirm_btn_hcenter_vcenter', 'confirm_btn_highlight_hcenter_vcenter'],
-                    relative_x=-1, raise_if_not_found=False,
-                    threshold=0.6,
-                    time_out=1)
-            self.wait_in_team_and_world(time_out=self.teleport_timeout)
-            self.sleep(1)
-        #
+            try:
+                self.rechallenge_domain()
+            except WaitFailedException:
+                return self.recover_domain_rechallenge(must_use)
+            rechallenging = True
+
         self.click(0.42, 0.84, after_sleep=2)  # back to world
         self.make_sure_in_world()
         return True, must_use
+
+    def rechallenge_domain(self):
+        buttons = self.wait_ocr(0.54, 0.79, 0.82, 0.92, match=RECHALLENGE_TEXT,
+                                time_out=2, raise_if_not_found=False)
+        if buttons:
+            self.click(buttons[0], after_sleep=1)
+        else:
+            self.click(0.68, 0.84, after_sleep=1)
+        confirm_features = ['confirm_btn_hcenter_vcenter', 'confirm_btn_highlight_hcenter_vcenter']
+        if confirm := self.wait_feature(confirm_features, threshold=0.6, time_out=2, raise_if_not_found=False):
+            self.click(0.49, 0.55, after_sleep=0.5)  # 点击不再提醒
+            self.click(confirm, after_sleep=0.5)
+            self.wait_click_feature(confirm_features, relative_x=-1, raise_if_not_found=False,
+                                    threshold=0.6, time_out=1)
+        self.wait_in_team_and_world(time_out=self.teleport_timeout)
+        self.sleep(1)
+
+    def recover_domain_rechallenge(self, must_use):
+        logger.warning('Domain rechallenge did not reach the next start prompt. Re-entering from the guidebook.')
+        self.make_sure_in_world()
+        self.realm_entry_at_heal_point = False
+        return False, must_use

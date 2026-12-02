@@ -30,7 +30,10 @@ def load_methods(source):
                      TaskDisabledException=TaskDisabledException, LOGIN_TEXTS='login',
                      DAILY_PROGRESS_INSPECTION_ONLY=MODES[0], DAILY_REWARD_STATUS_INSPECTION_ONLY=MODES[1],
                      BATTLE_PASS_STATUS_INSPECTION_ONLY=MODES[2],
-                     DAILY_PROGRESS_INSPECTION_ACCOUNT='Daily Progress Inspection Account')
+                     DAILY_PROGRESS_INSPECTION_ACCOUNT='Daily Progress Inspection Account',
+                     # run() 里引用的两个模块级常量；只 exec 方法/类时不会自动带进来（2026-11-28 补）
+                     PER_ACCOUNT_CONFIGURATION='Per-account Configuration',
+                     ACCOUNT_CONFIGURATION='Account Configuration')
     nodes = []
     for node in ast.parse(source.read_text(encoding='utf-8-sig')).body:
         if isinstance(node, ast.FunctionDef) and node.name in {'normalize_account_name', 'ambiguous_account_key', 'configured_accounts', 'next_requested_account'}:

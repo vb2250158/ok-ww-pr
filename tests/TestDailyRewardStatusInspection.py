@@ -49,6 +49,21 @@ class TestDailyRewardStatusInspection(unittest.TestCase):
             task = SimpleNamespace(open_daily=lambda: (0, ready), _daily_points_read_valid=readable)
             self.assertFalse(method(task))
 
+    def test_repeated_above_threshold_read_still_requires_claimed_markers(self):
+        method = inspection_method()
+        frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+        task = SimpleNamespace(_daily_points_read_valid=False, frame=frame,
+                               box_of_screen=lambda *args: args,
+                               info_set=lambda *args: None)
+        def open_daily():
+            task._repeated_above_threshold = True
+            return 0, False
+        task.open_daily = open_daily
+        for hits, expected in (([True] * 5, True), ([True] * 4 + [False], False)):
+            observations = iter(hits)
+            task.find_one = lambda *args, **kwargs: next(observations)
+            self.assertEqual(method(task), expected)
+
     def test_every_reward_marker_is_required_on_one_recognition_frame(self):
         method = inspection_method()
         template = cv2.imread(str(Path(__file__).parents[1] / 'src/task/resources/daily_reward_claimed_check.png'))

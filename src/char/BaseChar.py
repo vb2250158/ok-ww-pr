@@ -9,6 +9,7 @@ from ok import Config, Logger  # noqa
 from src import text_white_color  # noqa
 
 SKILL_TIME_OUT = 15
+RESONANCE_STILL_READY_TIME_OUT = 2  # stop pressing E once it has stayed ready this long after the first press
 
 
 class CharType(StrEnum):
@@ -365,7 +366,7 @@ class BaseChar:
             self.task.skip_combat_check = previous_skip_combat_check
 
     def alert_skill_failed(self):
-        self.task.log_error(f'Click skill failed, check if the keybinding is correct in ok-ww settings!',
+        self.task.log_error(self.task.tr('Click skill failed, check if the keybinding is correct in ok-ww settings!'),
                             notify=True)
         self.task.screenshot('click_resonance too long, breaking')
 
@@ -432,6 +433,14 @@ class BaseChar:
             if not self.resonance_available() and (
                     not has_animation or now - start > animation_min_duration):
                 self.logger.debug(f'click_resonance not available break')
+                break
+            if (time_out == 0 and not has_animation and resonance_click_time != 0
+                    and now - resonance_click_time > RESONANCE_STILL_READY_TIME_OUT):
+                # The icon still reads as ready after pressing (a skill with charges, a
+                # follow-up form, or a press the game ignored). Waiting out
+                # SKILL_TIME_OUT here kept characters on field for 15s+.
+                self.logger.info(f'click_resonance still available '
+                                 f'{now - resonance_click_time:.1f}s after first press, stop')
                 break
             self.logger.debug(f'click_resonance resonance_available click')
 
@@ -863,6 +872,21 @@ class BaseChar:
             self.sleep(interval)
         self.sleep(after_sleep)
 
+    def continues_click_until(self, condition, time_out, interval=0.1):
+        """Left-click until condition() is truthy or time_out seconds elapse.
+
+        Checks the condition before clicking and refreshes the frame on each
+        retry. Returns True when the condition is met, or False on timeout.
+        A non-positive timeout checks the condition once without clicking.
+        """
+        if time_out <= 0:
+            return bool(condition())
+        return bool(self.task.wait_until(
+            condition, time_out=time_out, settle_time=0,
+            pre_action=self.check_combat,
+            post_action=lambda: self.click(interval=interval),
+        ))
+
     def continues_click(self, key, duration, interval=0.1):
         """持续发送指定按键一段时间。
 
@@ -964,11 +988,23 @@ class BaseChar:
         return False
 
     def switch_other_char(self, allow_auto_combat=False):
-        target_index = (self.index + 1) % len(self.task.chars)
+        char_count = len(self.task.chars)
+        target_index = None
         for char in self.task.chars:
-            if char and char.is_healer and char.index != self.index:
+            if (char and char.is_healer and char.index != self.index
+                    and char.get_switch_priority(current_char=self, has_intro=False)
+                    > SwitchPriority.NO):
                 target_index = char.index
                 break
+        if target_index is None:
+            for offset in range(1, char_count):
+                char = self.task.chars[(self.index + offset) % char_count]
+                if (char and char.get_switch_priority(current_char=self, has_intro=False)
+                        > SwitchPriority.NO):
+                    target_index = char.index
+                    break
+        if target_index is None:
+            target_index = (self.index + 1) % char_count
         next_char = str(target_index + 1)
 
         from src.task.AutoCombatTask import AutoCombatTask

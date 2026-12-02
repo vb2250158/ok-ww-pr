@@ -8,6 +8,7 @@ import numpy as np
 
 from ok import BaseTask, Logger, find_boxes_by_name, og, find_color_rectangles, mask_white, Box
 from ok import CannotFindException
+from ok.core.events import communicate
 import cv2
 
 from src.Labels import Labels
@@ -17,7 +18,14 @@ logger = Logger.get_logger(__name__)
 number_re = re.compile(r'(\d+)')
 stamina_re = re.compile(r'(\d+)/(\d+)')
 LOGIN_TEXTS = ["登录", re.compile('Log|点击连接|Click to Connect', re.IGNORECASE), '登入']
+CONNECT_TEXT = re.compile(r'點擊連線|點擊連接|点击连接|Click\s+to\s+Connect', re.IGNORECASE)
 LOGIN_CLICK_SETTLE_TIME = 4  # seconds; keep below AutoLoginTask trigger_interval (5) so triggers don't overlap
+RECHALLENGE_TEXT = re.compile(r'^\s*(?:重新挑战|重新挑戰|再次挑战|再次挑戰|Rechallenge)\s*$', re.IGNORECASE)
+# 云游戏网页弹窗, 如 【云服务错误：1020】检测到您已长时间未进行操作，已和服务器断开连接。
+# 1020 弹窗按钮是"退出游戏", 4012 只有"确定"; 两者都会回到云游戏首页。
+CLOUD_DISCONNECT_TEXTS = re.compile(r'云服务错误|服务器断开|断开连接')
+CLOUD_EXIT_GAME_TEXTS = re.compile(r'^(退出游戏|确定)$')
+CLOUD_RELOGIN_TIMEOUT = 600
 f_white_color = {
     'r': (235, 255),  # Red range
     'g': (235, 255),  # Green range
@@ -25,6 +33,9 @@ f_white_color = {
 }
 processed_feature = False
 WIDE_MODE_UI_SCALE = 0.75
+# 编队界面的判据。team_close 是可交互按钮, 鼠标悬停时会放大变形, 匹配分数掉到 0.62;
+# team_start_challenge 在同一帧不随悬停变化, 且下一步本来就要点它。
+TEAM_SCREEN_FEATURES = ('team_start_challenge', 'team_close')
 
 
 class BaseWWTask(BaseTask):
@@ -36,6 +47,7 @@ class BaseWWTask(BaseTask):
         self.char_config = self.get_global_config('Character Config')
         self.key_config = self.get_global_config('Game Hotkey')  # 游戏热键配置
         self.next_monthly_card_start = 0
+        self.login_screen_visible = False
         self.scene: WWScene | None = None
 
     @property
@@ -59,7 +71,7 @@ class BaseWWTask(BaseTask):
 
     def zoom_map(self, esc=True):
         if not self.map_zoomed:
-            self.log_info('zoom map to max')
+            self.log_info(self.tr('zoom map to max'))
             self.map_zoomed = True
             self.send_key('m', after_sleep=1)
             self.click_relative(0.94, 0.33, after_sleep=0.5)
@@ -243,7 +255,7 @@ class BaseWWTask(BaseTask):
                 last_target = treasure_icon
             if last_target is None:
                 next_direction = self.opposite_direction(last_direction)
-                self.log_info('find_function not found, change to opposite direction')
+                self.log_info(self.tr('find_function not found, change to opposite direction'))
             else:
                 x, y = last_target.center()
                 y = max(0, y - self.height_of_screen(y_offset))
@@ -275,11 +287,11 @@ class BaseWWTask(BaseTask):
                     self.send_key_down(next_direction)
             if running:
                 if not self.find_one('on_the_wall', threshold=0.7):
-                    self.log_info('not on the wall, stop running')
+                    self.log_info(self.tr('not on the wall, stop running'))
                     self.mouse_up(key='right')
             else:
                 if next_direction == 'w' and self.find_one('on_the_wall', threshold=0.7):
-                    self.log_info('on the wall, start running')
+                    self.log_info(self.tr('on the wall, start running'))
                     running = True
                     self.mouse_down(key='right')
                     self.sleep(0.1)
@@ -504,7 +516,7 @@ class BaseWWTask(BaseTask):
             self.mouse_up(key='right')
         if not f_found:
             if raise_if_not_found:
-                raise CannotFindException('cant find the f to enter')
+                raise CannotFindException(self.tr('cant find the f to enter'))
             else:
                 logger.warning(f"can't find the f to enter")
                 return False
@@ -535,7 +547,7 @@ class BaseWWTask(BaseTask):
             self.mouse_up(key='right')
 
         if raise_if_not_found and not result:
-            raise Exception('wait condition failed while walking')
+            raise Exception(self.tr('wait condition failed while walking'))
         return result
 
     def is_moving(self):
@@ -627,10 +639,10 @@ class BaseWWTask(BaseTask):
         return bool(dialog_3_dots)
 
     def walk_to_treasure(self, send_f=True, raise_if_not_found=True):
-        self.log_info('start walk_to_treasure')
+        self.log_info(self.tr('start walk_to_treasure'))
         if not self.walk_to_box(self.find_treasure_icon, end_condition=self.find_f_with_claim_text):
             if not self.walk_to_box(self.find_treasure_icon, end_condition=self.find_f_with_text):
-                raise Exception(f'can not walk to treasure!')
+                raise Exception(self.tr('can not walk to treasure!'))
         if send_f:
             self.walk_until_f(time_out=2, backward_time=0, raise_if_not_found=raise_if_not_found)
         self.sleep(1)
@@ -649,7 +661,7 @@ class BaseWWTask(BaseTask):
             max_echo_count = max(max_echo_count, len(echos))
             self.log_debug(f'max_echo_count {max_echo_count}')
             if echos:
-                self.log_info(f'yolo found echo {echos}')
+                self.log_info(self.tr('yolo found echo {echos}').format(echos=echos))
                 # return self.walk_to_box(self.find_echos, time_out=15, end_condition=self.pick_echo), max_echo_count > 1
                 return self.walk_to_yolo_echo(update_function=update_function, time_out=time_out), max_echo_count > 1
             if use_color:
@@ -740,10 +752,19 @@ class BaseWWTask(BaseTask):
 
     def ensure_main(self, esc=True, time_out=30):
         self.info_set('current task', f'wait main esc={esc}')
+        self.login_screen_visible = False
         if not self.logged_in:
             time_out = 600
         if not self.wait_until(lambda: self.is_main(esc=esc), time_out=time_out, raise_if_not_found=False):
-            raise Exception('Please start in game world and in team!')
+            if not self.logged_in:
+                # A nested DailyTask shares the outer scheduled task's executor.
+                active_task = self.executor.current_task
+                if active_task is not None and active_task.exit_after_task:
+                    # Let the executor report the failure and save its screenshot first.
+                    self.executor.submit(communicate.quit.emit, name='quit after login timeout')
+                if self.login_screen_visible:
+                    raise CannotFindException(self.tr('Timed out on the game login screen.'))
+            raise Exception(self.tr('Please start in game world and in team!'))
         self.sleep(0.5)
         self.info_set('current task', f'in main esc={esc}')
 
@@ -753,24 +774,121 @@ class BaseWWTask(BaseTask):
             if self.in_realm():
                 self.esc_world_confirm()
             return True
-        if self.wait_login():
+        if self.wait_login() or self.login_screen_visible:
             return False
         if self.handle_monthly_card():
             return False
+        if self.handle_cloud_disconnect():
+            return self.in_team_and_world()
         if esc:
             self.log_debug('main esc')
             self.back(after_sleep=2)
             return False
 
+    def find_cloud_disconnect(self):
+        """云游戏断线弹窗: 返回 '退出游戏' 按钮, 否则 None。"""
+        if not self.is_browser():
+            return None
+        texts = self.ocr(box=self.box_of_screen(0.2, 0.25, 0.8, 0.75, hcenter=True, vcenter=True),
+                         name='cloud_disconnect', log=self.debug)
+        if not self.find_boxes(texts, match=CLOUD_DISCONNECT_TEXTS):
+            return None
+        return self.find_boxes(texts, match=CLOUD_EXIT_GAME_TEXTS) or None
+
+    def handle_cloud_disconnect(self):
+        """云游戏断线(如长时间无操作的 1020/4012 错误)后退出到云游戏首页, 再点进入游戏重新登录。"""
+        exit_game = self.find_cloud_disconnect()
+        if not exit_game:
+            return False
+        self.log_info(self.tr('Cloud game disconnected, re-entering the game'), notify=True)
+        self.click(exit_game[0], after_sleep=3)
+        self.logged_in = False
+        # wait_login 在云游戏首页点击"进入游戏", 进游戏后处理登录/月卡, 回到大世界后返回 True
+        self.wait_until(self.wait_login, time_out=CLOUD_RELOGIN_TIMEOUT, raise_if_not_found=True,
+                        settle_time=1)
+        return True
+
+    def _click_kuro_login_card(self):
+        # 来源：上游 ok-oldking/ok-wuthering-waves#1854（brantzh6, 2026-11-14）。
+        # Kuro 登录卡片是独立窗口（类名 #32770），往游戏主窗口 PostMessage 永远到不了它，
+        # 表现就是「点登录没反应」。
+        # 2026-11-21 实测两处修正：
+        #   1) 可见的卡片这次归 Client-Win64-Shipping.exe 自己（KRSDKExternal 的卡片 hwnd 是
+        #      IsWindowVisible=0 的隐藏窗口），只认 KRSDKExternal 会一张都找不到；
+        #   2) 对卡片 hwnd 发 PostMessage(WM_LBUTTON*) 也无效（CEF 界面不认合成消息），
+        #      必须用真实 SendInput 点屏幕坐标。
+        import sys
+        if sys.platform != "win32":
+            return False
+        try:
+            import ctypes
+            import ctypes.wintypes as wt
+            u = ctypes.windll.user32
+            k = ctypes.windll.kernel32
+            u.SetProcessDPIAware()
+            cards = []
+
+            def cb(hwnd, _):
+                pid = wt.DWORD()
+                u.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+                h = k.OpenProcess(0x1000, False, pid.value)
+                if not h:
+                    return True
+                buf = ctypes.create_unicode_buffer(1024)
+                sz = wt.DWORD(len(buf))
+                okq = k.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(sz))
+                k.CloseHandle(h)
+                exe_name = buf.value.lower().rsplit("\\", 1)[-1] if okq else ""
+                if okq and exe_name in ("krsdkexternal.exe", "client-win64-shipping.exe"):
+                    # 11-20: 只看可见窗口。KRSDKExternal 常驻进程藏着的窗口不该被点。
+                    if not u.IsWindowVisible(hwnd):
+                        return True
+                    r = wt.RECT()
+                    if u.GetClientRect(hwnd, ctypes.byref(r)):
+                        w, hh = r.right - r.left, r.bottom - r.top
+                        if 480 <= w <= 900 and 320 <= hh <= 700:
+                            cards.append((hwnd, w, hh, exe_name))
+                return True
+
+            u.EnumWindows(ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)(cb), 0)
+            if not cards:
+                return False
+            hwnd, w, hh, exe_name = cards[0]
+            point = wt.POINT(int(w * 0.52), int(hh * 0.65))
+            u.ClientToScreen(hwnd, ctypes.byref(point))
+            # 先置前再点：真实鼠标事件落在最上层窗口，卡片必须在最前面
+            import time
+            u.ShowWindow(hwnd, 5)
+            try:
+                u.SetForegroundWindow(hwnd)
+            except Exception:
+                pass
+            time.sleep(0.4)
+            u.SetCursorPos(point.x, point.y)
+            u.mouse_event(0x0002, 0, 0, 0, 0)  # LEFTDOWN
+            u.mouse_event(0x0004, 0, 0, 0, 0)  # LEFTUP
+            self.log_info("clicked Kuro login card hwnd=%s exe=%s at (%s,%s)"
+                          % (hwnd, exe_name, point.x, point.y))
+            return True
+        except Exception as e:
+            self.log_info("click Kuro login card failed: %s" % e)
+            return False
+
     def wait_login(self):
+        self.login_screen_visible = False
         if not self.logged_in:
             if self.in_team_and_world():
                 self.logged_in = True
                 return True
+            # Read-only inspection must reach the confirmed account through the selected login flow.
+            if (not getattr(self, 'readonly_inspection', False) and getattr(self, '_kuro_card_clicks', 0) < 6
+                    and self._click_kuro_login_card()):
+                self._kuro_card_clicks = getattr(self, '_kuro_card_clicks', 0) + 1
+                return False
             self.handle_monthly_card()
             if login_close := self.find_one('login_close', horizontal_variance=0.15, vertical_variance=0.1):
                 self.click(login_close, after_sleep=1)
-                self.log_info('关闭公告!')
+                self.log_info(self.tr('Close the notice!'))
                 return False
             texts = self.ocr(log=self.debug)
 
@@ -778,6 +896,7 @@ class BaseWWTask(BaseTask):
             if login := self.find_boxes(texts,
                                         boundary=login_box,
                                         match=LOGIN_TEXTS):
+                self.login_screen_visible = True
                 if not self.find_boxes(texts, boundary=login_box, match="+86"):
                     # the game may be auto logging in with saved credentials, wait and
                     # confirm the login button is still there before clicking (#1356)
@@ -785,39 +904,50 @@ class BaseWWTask(BaseTask):
                     texts = self.ocr(log=self.debug)
                     login = self.find_boxes(texts, boundary=login_box,
                                             match=LOGIN_TEXTS)
+                    self.login_screen_visible = bool(login)
                     if login and not self.find_boxes(texts, boundary=login_box,
                                                      match="+86"):
                         self.click(login, after_sleep=1)
-                        self.log_info('点击登录按钮!')
+                        self.log_info(self.tr('Click the Login button!'))
                 return False
             if agree := self.find_boxes(texts, boundary=login_box, match="同意"):
                 self.log_debug(f'found agree {agree}')
                 if self.find_boxes(texts, boundary=login_box, match=re.compile("隐私")):
                     self.click(agree, after_sleep=1)
-                    self.log_info('点击同意按钮!')
+                    self.log_info(self.tr('Click the Agree button!'))
                 return False
             if self.find_boxes(texts, match=[re.compile("游戏即将重启"), re.compile('遊戲即將重啟')]):
                 self.sleep(0.2)
-                self.log_info('游戏更新成功, 游戏即将重启')
+                self.log_info(self.tr('Game update completed; the game will restart'))
                 self.click(self.find_boxes(texts, match=["确认", "確認"]), after_sleep=60)
                 result = self.start_device()
-                self.log_info(f'start_device end {result}')
+                self.log_info(self.tr('start_device end {result}').format(result=result))
                 self.sleep(30)
                 return False
 
             if start := self.find_boxes(texts, boundary='bottom_right', match=["开始游戏", re.compile("进入游戏")]):
                 if not self.find_boxes(texts, boundary='bottom_right', match=LOGIN_TEXTS):
                     self.click(start)
-                    self.log_info(f'点击开始游戏! {start}')
+                    self.log_info(self.tr('Click Start Game! {start}').format(start=start))
                     return False
             # Inspection may use recognized login/navigation controls, never
             # the legacy unclassified coordinate fallback at the bottom of a page.
             if getattr(self, 'readonly_inspection', False):
                 return False
             if switch_login := self.find_one(Labels.switch_account, vertical_variance=0.1, threshold=0.7):
+                # 2026-11-21 实测：大世界里也会把某个侧边 UI 误认成 switch_account（置信度 1.00，
+                # 3840 画面上固定在 3592,1066），于是 wait_login 每 6 秒点一次屏幕底部中心
+                # (0.503,0.926) 并 return False，永远回不到大世界判定——16:32~16:36 整轮日常
+                # 就是这样空转到 "task finished without ui" 的。
+                # 修法：真要在登录页时，队伍栏一定不存在；先排除大世界再点，避免在大世界里乱点。
+                if self.in_team()[0]:
+                    self.logged_in = True
+                    self.log_info('switch_account matched but the team bar is visible; treat as in world')
+                    return True
                 if boxes := self.find_boxes(texts, boundary=self.box_of_screen(0.37, 0.63, 0.63, 0.99, hcenter=True,
                                                                                vcenter=True)):
-                    self.log_info(f'wait_login {switch_login} {boxes}')
+                    self.login_screen_visible = bool(self.find_boxes(boxes, match=CONNECT_TEXT))
+                    self.log_info(self.tr('wait_login {switch_login} {boxes}').format(switch_login=switch_login, boxes=boxes))
                     self.click_relative(0.503, 0.926, hcenter=True, vcenter=True, after_sleep=3)
                     return False
 
@@ -878,7 +1008,7 @@ class BaseWWTask(BaseTask):
         box = self.get_box_by_name('box_minimap')
         target = self.find_one(feature, box=box, threshold=threshold)
         if not target:
-            self.log_info(f'Can not find {feature} on minimap')
+            self.log_info(self.tr('Can not find {feature} on minimap').format(feature=feature))
             return None
         else:
             self.log_debug(f'found {box} on minimap')
@@ -887,7 +1017,7 @@ class BaseWWTask(BaseTask):
         direction_angle = calculate_angle_clockwise(box, target)
         my_angle = self.get_my_angle()
         to_turn = self.get_angle_between(my_angle, direction_angle)
-        self.log_info(f'angle: {my_angle}, to_turn: {to_turn}')
+        self.log_info(self.tr('angle: {my_angle}, to_turn: {to_turn}').format(my_angle=my_angle, to_turn=to_turn))
         return to_turn
 
     def _stop_movement(self, current_direction):
@@ -941,7 +1071,7 @@ class BaseWWTask(BaseTask):
 
         # 4. Change direction if needed
         if current_direction != new_direction:
-            self.log_info(f'changed direction {angle} {current_direction} -> {new_direction}')
+            self.log_info(self.tr('changed direction {angle} {current_direction} -> {new_direction}').format(angle=angle, current_direction=current_direction, new_direction=new_direction))
             if current_direction:
                 self.mouse_up(key='right')
                 self.send_key_up(current_direction)
@@ -981,7 +1111,8 @@ class BaseWWTask(BaseTask):
         # Function to check if a component forms a ring
 
     def find_monthly_card(self):
-        return self.find_one('monthly_card', threshold=0.65, horizontal_variance=0.05, vertical_variance=0.05)
+        # Mail screens can match this template at scores up to 0.72 (issue #1890).
+        return self.find_one('monthly_card', threshold=0.75, horizontal_variance=0.05, vertical_variance=0.05)
 
     def handle_monthly_card(self):
         monthly_card = self.find_monthly_card()
@@ -990,7 +1121,7 @@ class BaseWWTask(BaseTask):
             if getattr(self, 'readonly_inspection', False):
                 raise RuntimeError('readonly_inspection_reward_page_blocked: monthly card requires a reward action')
             # self.screenshot('monthly_card1')
-            self.log_info('monthly_card found click')
+            self.log_info(self.tr('monthly_card found click'))
             self.click_relative(0.50, 0.89)
             self.sleep(2)
             # self.screenshot('monthly_card2')
@@ -1021,7 +1152,7 @@ class BaseWWTask(BaseTask):
         self.sleep(0.5)
 
     def open_boss_book(self, name, after_sleep=2):
-        self.log_info(f'open_boss_book {name}')
+        self.log_info(self.tr('open_boss_book {name}').format(name=name))
         x = 0.24
         self.sleep(0.4)
         if name == 'ningsu':
@@ -1040,7 +1171,7 @@ class BaseWWTask(BaseTask):
             self.click_relative(0.356, 0.882, after_sleep=after_sleep)
             y = 0.86
         else:
-            raise Exception(f'unknown_lang {name}')
+            raise Exception(self.tr('unknown_lang {name}').format(name=name))
         self.click_relative(x, y, after_sleep=after_sleep, name=name)
 
     def openF2Book(self, feature="gray_book_all_monsters"):
@@ -1048,12 +1179,12 @@ class BaseWWTask(BaseTask):
             self.reset_to_false('opening book')
         self.ensure_main()
         book_key = self.key_config.get('Guidebook Key', self.key_config.get('索拉指南', 'f2'))
-        self.log_info(f'click {book_key} to open the book')
+        self.log_info(self.tr('click {book_key} to open the book').format(book_key=book_key))
         if self.in_team_and_world():
             self.send_key(book_key, after_sleep=4)
-            self.log_info(f'send {book_key} key to open')
+            self.log_info(self.tr('send {book_key} key to open').format(book_key=book_key))
         if self.in_team_and_world():
-            self.log_info('send f2 key mouse key to open the book')
+            self.log_info(self.tr('send f2 key mouse key to open the book'))
             self.send_key_down('alt')
             self.sleep(0.05)
             self.click_relative(0.77, 0.05)
@@ -1062,8 +1193,8 @@ class BaseWWTask(BaseTask):
             self.sleep(4)
         gray_book_boss = self.wait_book(feature)
         if not gray_book_boss:
-            self.log_error("can't find gray_book_boss, make sure f2 is the hotkey for book", notify=True)
-            raise Exception("can't find gray_book_boss, make sure f2 is the hotkey for book")
+            self.log_error(self.tr("can't find gray_book_boss, make sure f2 is the hotkey for book"), notify=True)
+            raise Exception(self.tr("can't find gray_book_boss, make sure f2 is the hotkey for book"))
         self.sleep(2)
         self.click_box(gray_book_boss, after_sleep=1.5)
         return gray_book_boss
@@ -1165,7 +1296,7 @@ class BaseWWTask(BaseTask):
             self.send_key('esc')
             self.sleep(1)
             if not self.in_team()[0]:
-                raise Exception('must be in game world and in teams')
+                raise Exception(self.tr('must be in game world and in teams'))
         return True
 
     def _find_book_scroll_top(self):
@@ -1224,7 +1355,13 @@ class BaseWWTask(BaseTask):
                 btns = self.find_feature('boss_proceed', box=self.box_of_screen(0.9113, 0.229, 0.9613, 0.861),
                                          threshold=0.8)
         if not btns:
-            raise Exception("can't find boss_proceed")
+            # 3.8 起部分条目（凝素领域）点开就直接进队伍页，右侧没有 boss_proceed 列表。
+            # 11-23 实测：这里抛 can't find boss_proceed 把整条 DailyTask 打断，
+            # 而队伍页的「开启挑战」(team_start_challenge) 才是下一步，直接返回让调用方接着走。
+            if self.find_one('team_start_challenge', threshold=0.7):
+                logger.info('already at team screen (team_start_challenge), skip boss_proceed')
+                return True
+            raise Exception(self.tr("can't find boss_proceed"))
         if target_index > -1:
             if target_index < len(btns):
                 target = btns[target_index]
@@ -1239,15 +1376,18 @@ class BaseWWTask(BaseTask):
                 btns = self.find_feature('boss_proceed', box=self.box_of_screen(0.9113, 0.229, 0.9613, 0.861),
                                          threshold=0.8)
                 if not btns:
-                    raise Exception("can't find boss_proceed after scroll")
+                    if self.find_one('team_start_challenge', threshold=0.7):
+                        logger.info('already at team screen after scroll, skip boss_proceed')
+                        return True
+                    raise Exception(self.tr("can't find boss_proceed after scroll"))
                 target = max(btns, key=lambda box: box.y)
         else:
             target = max(btns, key=lambda box: box.y)
         self.draw_boxes(boxes=target, color="red")
         self.click(target, after_sleep=1)
-        feature = self.wait_feature(['fast_travel_custom', 'gray_teleport', 'remove_custom', 'team_close'], time_out=10,
-                                    settle_time=0.5, raise_if_not_found=True)
-        return feature.name == 'team_close'
+        feature = self.wait_feature(['fast_travel_custom', 'gray_teleport', 'remove_custom', *TEAM_SCREEN_FEATURES],
+                                    time_out=10, settle_time=0.5, raise_if_not_found=True)
+        return feature.name in TEAM_SCREEN_FEATURES
 
     def change_time_to_night(self):
         logger.info('change time to night')
@@ -1340,6 +1480,24 @@ def convert_dialog_icon(cv_image):
     match_mask = cv2.inRange(cv_image, lower_icon_white, upper_icon_white)
     output_image = cv2.cvtColor(match_mask, cv2.COLOR_GRAY2BGR)
     return output_image
+
+
+def isolate_gua_strokes(image):
+    """
+    Keeps the white strokes of Buling's hexagram glyphs (卦象 艮/震) and drops the colored halo behind them.
+
+    A pixel's minimum channel is only high when the pixel is close to white, and the top-hat keeps thin
+    bright strokes while removing the smooth glow, so plain and highlighted glyphs look the same.
+
+    Args:
+        image (np.array): The input BGR image from OpenCV.
+
+    Returns:
+        np.array: Single channel 8-bit stroke map.
+    """
+    gray = image.min(axis=2) if image.ndim == 3 else image
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
+    return cv2.morphologyEx(gray, cv2.MORPH_TOPHAT, kernel)
 
 
 def binarize_for_matching(image, threshold=244):

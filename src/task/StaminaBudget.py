@@ -1,7 +1,13 @@
 """Optional native per-invocation upper bound; never inferred from must_use."""
+import os
 import re
 
 SPEND_LIMIT = 'Waveplate Spend Limit'
+# 命令行调用方（toolctl）用它注入本次体力上限：这个键在 default_config 里是 None，
+# Config.verify_config 会拿 type(default) 校验，int 永远不等于 NoneType，
+# 所以写进 configs/DailyTask.json 的任何整数下次启动都会被重置回 null。
+# 3.8 期间必须靠 0 关掉刷本（F2 变素材获取，刷本必崩），只能走环境变量这条路。
+SPEND_LIMIT_ENV = 'OK_WW_WAVEPLATE_LIMIT'
 CURRENT_STATE_INSPECTION = 'Current State Inspection Only'
 
 
@@ -61,5 +67,6 @@ class StaminaBudget:
 
 
 def configured_budget(config):
-    value = config.get(SPEND_LIMIT)
+    override = os.environ.get(SPEND_LIMIT_ENV, '').strip()
+    value = config.get(SPEND_LIMIT) if not override else int(override)
     return None if value is None else StaminaBudget(value)

@@ -13,10 +13,13 @@ from src.task.WWOneTimeTask import WWOneTimeTask
 from src.task.BaseCombatTask import BaseCombatTask
 from src.task.BaseWWTask import LOGIN_TEXTS
 from src.task.MouseResetTask import MouseResetTask
+from src.task.task_icons import task_icon
 from src.task.StaminaBudget import CURRENT_STATE_INSPECTION
 
 account_pattern = re.compile(r'\*\*\*\*')
 SAVED_ACCOUNTS = 'Saved Accounts'
+PER_ACCOUNT_CONFIGURATION = 'Per-account Configuration'
+ACCOUNT_CONFIGURATION = 'Account Configuration'
 
 CB_GETCOUNT, CB_GETCURSEL, CB_GETLBTEXT, CB_GETLBTEXTLEN, CB_SETCURSEL = 0x146, 0x147, 0x148, 0x149, 0x14E
 CBN_SELCHANGE = 1
@@ -107,13 +110,27 @@ class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = "👥 Multi Account Daily Task"
+        self.icon = task_icon('multi-account')
+        self.group_name = 'Multi-account'
+        self.group_icon = task_icon('multi-account')
         self.description = "Automatically switch accounts and run Daily Task for each account"
-        self.default_config = {SAVED_ACCOUNTS: []}
-        self.config_description = {
+        self.default_config[SAVED_ACCOUNTS] = []
+        self.config_description.update({
             SAVED_ACCOUNTS: 'Saved-login labels in execution order. Daily mode requires a nonempty '
                             'list and never runs other accounts. This is a selection, not identity evidence.'
-        }
+        })
         self.add_exit_after_config()
+        self.default_config[PER_ACCOUNT_CONFIGURATION] = False
+        self.config_description.update({
+            PER_ACCOUNT_CONFIGURATION: 'Configure tasks separately for each account. When disabled, run the original multi-account daily task.',
+            ACCOUNT_CONFIGURATION: 'Edit account order, enabled accounts, tasks and task settings.',
+        })
+        self.config_type.update({
+            PER_ACCOUNT_CONFIGURATION: {'sub_configs': {True: [ACCOUNT_CONFIGURATION]}},
+            ACCOUNT_CONFIGURATION: {
+                'type': 'button', 'text': 'Configure Accounts', 'callback': self.configure_accounts,
+            },
+        })
         self.done_set = set()
         self.all_accounts = set()
         self.support_schedule_task = True
@@ -133,7 +150,8 @@ class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
         self.done_set.clear()
         self.all_accounts.clear()
 
-        daily_config = self.get_task_by_class(DailyTask).config
+        daily_task = self.get_task_by_class(DailyTask)
+        daily_config = daily_task.config if daily_task is not None else {}
         modes = [daily_config.get(mode, False) for mode in (
             DAILY_PROGRESS_INSPECTION_ONLY, DAILY_REWARD_STATUS_INSPECTION_ONLY, BATTLE_PASS_STATUS_INSPECTION_ONLY,
             CURRENT_STATE_INSPECTION)]
@@ -143,6 +161,9 @@ class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
         # Login/entry occurs on this task before DailyTask runs. Carry the same
         # no-reward policy across that boundary; never claim to reach inspection.
         self.readonly_inspection = inspection_only
+        if not inspection_only and self.config.get(PER_ACCOUNT_CONFIGURATION, False):
+            from src.task.MultiAccountConfigTask import MultiAccountConfigTask
+            return self.run_task_by_class(MultiAccountConfigTask)
         inspection_account = daily_config.get(DAILY_PROGRESS_INSPECTION_ACCOUNT, '') if inspection_only else ''
         self._requested_accounts = configured_accounts(
             {SAVED_ACCOUNTS: [inspection_account]} if inspection_only else self.config)
@@ -311,6 +332,17 @@ class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
                 return None
         return matched[1]
 
+    def configure_accounts(self):
+        # Config button callbacks run on the Qt thread; game work stays in run().
+        from PySide6.QtWidgets import QApplication
+        from src.gui.MultiAccountConfigDialog import MultiAccountConfigDialog
+
+        dialog = MultiAccountConfigDialog(QApplication.activeWindow(), self)
+        try:
+            dialog.exec()
+        finally:
+            dialog.deleteLater()
+
     def _click_center_offset(self, offset_x, offset_y, after_sleep=0.5):
         h, w = self.frame.shape[:2]
         rel_x = 0.5 + offset_x / w
@@ -323,10 +355,13 @@ class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
         self.wait_feature('esc_setting')
         self.click_relative(0.04, 0.96, after_sleep=1)
         self.click_confirm(timeout=10)
+        self._wait_for_login_screen()
+        self.log_info(self.tr('Back at login screen'))
+
+    def _wait_for_login_screen(self):
         # 登录框显示的账号没有 **** 时（非邮箱/手机号账号）OCR 等不到下拉框，原生 ComboBox 也算回到登录界面
         self.wait_until(lambda: self._login_combo() or self.do_find_account_drop_down(),
                         time_out=60, settle_time=2, raise_if_not_found=True)
-        self.log_info(self.tr('Back at login screen'))
 
     def _login_combo(self):
         return find_login_combo(self.hwnd.hwnd if self.hwnd else 0)
@@ -418,7 +453,7 @@ class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
                 if drop_down:
                     self.click(drop_down, after_sleep=2)
                 if self.do_find_account_drop_down():
-                    self.log_error('click drop down no effect')
+                    self.log_error(self.tr('click drop down no effect'))
                     self.screenshot('multi')
                     continue
                 account = self.wait_until(
