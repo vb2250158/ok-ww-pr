@@ -40,12 +40,12 @@ def methods(path, wanted):
 
 def make_task(path, scenario='transient', delay=0.3):
     clock = FakeClock()
-    namespace = {'time': clock, 'logger': Log()}
+    namespace = {'time': clock, 'logger': Log(), 'WaitFailedException': type('WaitFailedException', (Exception,), {})}
     tree = ast.parse(path.read_text(encoding='utf-8-sig'))
     exceptions = [n for n in tree.body if isinstance(n, ast.ClassDef) and n.name in
                   {'NotInCombatException', 'CharDeadException', 'CharRevivedException'}]
-    selected = methods(path, {'combat_once', 'switch_next_char', 'raise_not_in_combat'})
-    selected += methods(ROOT / 'src/task/TacetTask.py', {'farm_tacet'})
+    selected = methods(path, {'combat_once', 'switch_next_char', 'raise_not_in_combat', '_record_switch_chain'})
+    selected += methods(ROOT / 'src/task/TacetTask.py', {'farm_tacet', 'clear_tacet_and_reach_reward'})
     exec(compile(ast.Module(body=exceptions + selected, type_ignores=[]), str(path), 'exec'), namespace)
     # Function-local imports are replaced with inert class markers.
     for name, cls in [('src.char.ShoreKeeper', 'ShoreKeeper'), ('src.task.AutoCombatTask', 'AutoCombatTask')]:
@@ -55,6 +55,7 @@ def make_task(path, scenario='transient', delay=0.3):
 
     class Char:
         char_type = 'MainDps'
+        is_main_dps = True
         has_intro = False
         has_sub_dps_intro = False
         last_switch_time = 100.0
@@ -78,6 +79,8 @@ def make_task(path, scenario='transient', delay=0.3):
             raise CombatStillRunning('combat remains active after switching')
 
     class Task:
+        tr = staticmethod(str)
+        def find_one(self, *args, **kwargs): return False
         config = {'Which Tacet Suppression to Farm': 18}
         stamina_once = 60
         switch_char_time_out = 5
@@ -142,7 +145,7 @@ def make_task(path, scenario='transient', delay=0.3):
         def walk_to_treasure(self):
             self.treasure_calls += 1
             raise ReachedTreasure()
-    for name in ['combat_once', 'switch_next_char', 'raise_not_in_combat', 'farm_tacet']:
+    for name in ['combat_once', 'switch_next_char', 'raise_not_in_combat', '_record_switch_chain', 'farm_tacet', 'clear_tacet_and_reach_reward']:
         setattr(Task, name, namespace[name])
     task = Task()
     return task, namespace, clock
@@ -201,7 +204,7 @@ class Regression(unittest.TestCase):
 
     def test_revival_retry_limit_is_preserved(self):
         task, ns, clock = make_task(CANDIDATE, 'revived')
-        self.assertIsNone(task.farm_tacet(daily=True, max_recovery_retries=1))
+        self.assertEqual(task.farm_tacet(daily=True, max_recovery_retries=1), 0)
         self.assertEqual(task.entries, 1)
         self.assertEqual(task.treasure_calls, 0)
 

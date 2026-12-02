@@ -11,20 +11,15 @@ task_class = next(node for node in tree.body if isinstance(node, ast.ClassDef) a
 wanted = ('get_total_daily_points', '_read_daily_points')
 methods = [node for node in task_class.body
            if isinstance(node, ast.FunctionDef) and node.name in wanted]
-scope = {'re': re}
+scope = {'re': re, 'DAILY_REWARD_STATUS_INSPECTION_ONLY': 'Daily Reward Status Inspection Only'}
 exec(compile(ast.Module(body=methods, type_ignores=[]), str(source), 'exec'), scope)
 
 
 class ActivityReadTests(unittest.TestCase):
-    """活跃度读数：上游严格读（0..100） + 本地巡检模式的 fail-closed 语义。
-
-    2026-11-28 上游 3.8.18 加入 `_read_daily_points`（识别失败或 >100 返回 None），
-    本地 `get_total_daily_points` 改成在它外面套 3 次重试、并把 `_daily_points_read_valid`
-    置成 False 后抛 ValueError——绝不把「读失败」当成 0 分。
-    """
+    """核对普通每日的活跃度范围、重试与未知读数。"""
 
     def read(self, samples):
-        task = SimpleNamespace(logs=[], waits=[], calls=0)
+        task = SimpleNamespace(config={}, logs=[], waits=[], calls=0)
 
         def ocr(*args, **kwargs):
             sample = samples[min(task.calls, len(samples) - 1)]

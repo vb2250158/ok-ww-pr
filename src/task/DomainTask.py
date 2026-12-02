@@ -91,13 +91,7 @@ class DomainTask(WWOneTimeTask, BaseCombatTask):
         self.info_incr('used stamina', 0)
         rechallenging = False
         while True:
-            # 2026-11-21 实测：体力刚好耗尽那轮副本入口没有 F 提示，walk_until_f 抛
-            # CannotFindException('cant find the f to enter')，整条 DailyTask 以
-            # "Daily Task exception stopped" 收尾——把「没体力了」当成了故障。
-            # 上游 33ddf50c 现在用 recover_domain_rechallenge + `not rechallenging` 处理
-            # 「重挑战后没到下一个开始提示」，但**首次进入**仍带 raise_if_not_found=True，
-            # 所以保留我们的兜底：抛出来就复核预算/读数，确认体力不足则正常 break，
-            # 不把后面的领活跃度奖励/邮件/战令一起作废。
+            # On entry failure, recheck the recorded stamina budget before treating the domain as failed.
             try:
                 if not self.walk_until_f(time_out=4, raise_if_not_found=not rechallenging):
                     return self.recover_domain_rechallenge(must_use)

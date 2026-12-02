@@ -67,25 +67,33 @@ def executor_for(tasks, folder='configs'):
 
 def daily_runner():
     runner = MultiAccountDailyTask(SimpleNamespace(
+        get_task_by_class=lambda cls: SimpleNamespace(config={}) if cls is DailyTask else None,
         scene=None, text_fix={}, global_config=SimpleNamespace(get_config=lambda name: {})), og.app)
     runner.config = RuntimeTaskConfig(runner.default_config, runner.default_config)
     return runner
 
 
 class TestMultiAccountMode(unittest.TestCase):
-    def test_default_mode_keeps_original_daily_flow(self):
+    def test_default_mode_confirms_configured_first_account_before_daily(self):
         runner = daily_runner()
         self.assertIs(runner.config['Per-account Configuration'], False)
         runner.run_task_by_class = Mock()
         runner.ensure_main = Mock()
         runner._switch_to_login = Mock()
-        runner._detect_current_account_from_login = Mock(return_value='123****1234')
-        runner._select_and_login_account = Mock(return_value=None)
+        runner._prepare_first_account_login = Mock()
+        account = 'aa****@example.test'
+        runner._select_and_login_account = Mock(side_effect=[account, None])
         with patch.object(WWOneTimeTask, 'run') as prepare:
+            with self.assertRaisesRegex(ValueError, 'account_selection_required'):
+                runner.run()
+            prepare.assert_not_called()
+            runner.run_task_by_class.assert_not_called()
+            runner.config['Saved Accounts'] = [account]
             runner.run()
         prepare.assert_called_once_with(runner)
+        runner._prepare_first_account_login.assert_called_once()
         runner.run_task_by_class.assert_called_once_with(DailyTask)
-        self.assertTrue(runner._is_done('123****1234'))
+        self.assertTrue(runner._is_done(account))
 
     def test_separate_mode_delegates_and_propagates_failure_and_cancellation(self):
         runner = daily_runner()

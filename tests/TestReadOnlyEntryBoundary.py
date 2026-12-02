@@ -10,6 +10,7 @@ from TestReadOnlyReviewRegressions import Probe, bind, method, budget_env
 def monthly_probe(present=True):
     task = Probe()
     task.logged_in = False
+    task._click_kuro_login_card = lambda: False
     task.debug = False
     task.monthly_present = present
     task.monthly_clicks = 0
@@ -98,4 +99,3 @@ class ReadOnlyEntryBoundaryTests(unittest.TestCase):
         task.readonly_inspection = False
         self.assertTrue(task.handle_monthly_card())
         self.assertEqual(task.monthly_clicks, 2)
-

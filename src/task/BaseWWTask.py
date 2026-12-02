@@ -880,10 +880,9 @@ class BaseWWTask(BaseTask):
             if self.in_team_and_world():
                 self.logged_in = True
                 return True
-            # 11-20: 卡片兜底必须在“确认不在大世界”之后，且最多点 6 次。
-            # 原来放在 wait_login 最前面，KRSDKExternal 的窗口只要还在，就会一直点、一直返回 False，
-            # 连 in_team_and_world() 都走不到 —— 11-20 04:37~04:42 整轮日常就是这么空转到 0/100 的。
-            if getattr(self, '_kuro_card_clicks', 0) < 6 and self._click_kuro_login_card():
+            # Read-only inspection must reach the confirmed account through the selected login flow.
+            if (not getattr(self, 'readonly_inspection', False) and getattr(self, '_kuro_card_clicks', 0) < 6
+                    and self._click_kuro_login_card()):
                 self._kuro_card_clicks = getattr(self, '_kuro_card_clicks', 0) + 1
                 return False
             self.handle_monthly_card()

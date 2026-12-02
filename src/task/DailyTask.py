@@ -457,8 +457,9 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
 
     def inspect_daily_reward_status(self):
         """Observe already-claimed daily rewards without clicking any claim control."""
+        self._repeated_above_threshold = False
         _, reward_ready = self.open_daily()
-        if not self._daily_points_read_valid or not reward_ready:
+        if not ((self._daily_points_read_valid and reward_ready) or self._repeated_above_threshold):
             return False
         frame = self.frame
         template_path = Path(__file__).with_name('resources') / 'daily_reward_claimed_check.png'
@@ -493,21 +494,19 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
         # 请注意：如果任务【累计消耗180点结晶波片】已完成，current 也可能为 0，因为翻页后也有可能识别不到已用体力。
 
     def get_total_daily_points(self):
-        # 2026-11-28：上游 3.8.18 引入严格读数 _read_daily_points（识别失败 / >100 都返回 None）。
-        # 这里保留本地巡检模式依赖的 _daily_points_read_valid 语义：读不到绝不记成 0 分
-        # （11-27 把越界 110 当成「奖励可领」就是这样漏掉刷本的）。
-        # 2026-11-29 改：读不到时返回 None，不再 raise —— raise 会把整轮 DailyTask 打死。
+        # An above-threshold OCR result may support read-only inspection when repeated.
+        # Farming decisions keep their existing range; claimed status requires all five markers.
         self._daily_points_read_valid = False
+        self._repeated_above_threshold = False
+        previous = None
         for attempt in range(3):
             points = self._read_daily_points()
+            self._repeated_above_threshold = points is not None and points > 100 and points == previous
+            previous = points
+            if self._repeated_above_threshold and self.config.get(DAILY_REWARD_STATUS_INSPECTION_ONLY, False):
+                self.info_set('total daily points', points)
+                return None  # Inspect all five claimed markers while this frame is current.
             if points is not None and not 0 <= points <= 100:
-                # 2026-12-02：上游 b5524142「Preserve daily activity scores above 100」去掉了
-                # _read_daily_points 里的 0..100 边界（refs #1896）。我们保留越界=不可信的语义：
-                # 11-27 04:21 那轮读到 110、同一帧 progress 却是 unreadable，open_daily 见
-                # points>=100 就判「奖励可领」，整轮 57 秒走完、副本一次没进、波片一片没花。
-                # 这里按「读错」处理（继续重试，最终返回 None ⇒ daily_reward_ready=False ⇒ 照常刷本），
-                # 不 raise、也不当成成绩；报表侧由 catalog 的 progressMax=100 判红。
-                self.log_info(f'daily points above 100 ({points}); treating the reading as unreadable')
                 points = None
             if points is not None:
                 self._daily_points_read_valid = True
@@ -516,12 +515,7 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
             if attempt < 2:
                 self.sleep(0.3)
         self.info_set('total daily points', 'unreadable')
-        # 2026-11-29：不再抛异常。11-28 的 fail-closed 包装读到「读不到 / 越界」就 raise，
-        # 11-29 15:59、16:05 两次补跑都在第一步 open_daily 被打死——日常奖励没领、邮件没领、
-        # 副本一次没进、波片一片没花（日志原文见 POSTMORTEM_2026-11-29）。
-        # 「宁可报红」被做成了「整轮不做」，属于过度防护（违反 SKILL 铁律「一个坏了不许拖死整链」）。
-        # 现在返回 None：调用方按「读数未知」处理（既不当 0 分、也不中止），
-        # 验收侧仍会因为日志里没有进度读数而判红，绿灯不会假。
+        # Unknown points cannot prove completion or safely select a farming target.
         self.log_info('daily points unreadable; continuing without treating it as zero')
         return None
 

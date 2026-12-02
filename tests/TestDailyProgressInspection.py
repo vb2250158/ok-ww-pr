@@ -33,8 +33,7 @@ def run_method(filename, classname):
              'configured_budget': configured_budget,
              'ADDITIONAL_TASKS': 'Additional Tasks to Run After Daily Task',
              'AUTO_FARM_NIGHTMARE_NEST': 'Auto Farm all Nightmare Nest',
-             # MultiAccountDailyTask.run 后来引用了这两个模块级常量，harness 只 exec 方法体，
-             # 不补上就会 NameError（2026-11-28 合并时发现的既有测试债）。
+             'CULTIVATION_TARGET': 'Cultivation Target',
              'PER_ACCOUNT_CONFIGURATION': 'Per-account Configuration',
              'ACCOUNT_CONFIGURATION': 'Account Configuration'}
     exec(compile(ast.Module(body=[method], type_ignores=[]), str(path), 'exec'), scope)
@@ -43,6 +42,7 @@ def run_method(filename, classname):
 
 class DailyHarness:
     def __init__(self, ready):
+        self.support_tasks = ['Tacet Suppression']
         self.config = {INSPECTION_ONLY: True}
         self.calls = []
         self.ready = ready
@@ -156,9 +156,8 @@ class TestDailyProgressInspection(unittest.TestCase):
         cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'DailyTask')
         methods = [n for n in cls.body if isinstance(n, ast.FunctionDef)
                    and n.name in ('get_total_daily_points', '_read_daily_points')]
-        scope = {'re': re}
+        scope = {'re': re, 'DAILY_REWARD_STATUS_INSPECTION_ONLY': 'Daily Reward Status Inspection Only'}
         exec(compile(ast.Module(body=methods, type_ignores=[]), str(path), 'exec'), scope)
-        # 2026-11-28：上游严格读把 >100 一律当读错（活跃度上限就是 100，11-27 读到 110 是读数错误）。
         for texts, expected in [(['0'], 0), (['100'], 100),
                                 (['101'], None), (['120'], None), ([' 120 '], None),
                                 (['120', '120'], None),
@@ -171,7 +170,7 @@ class TestDailyProgressInspection(unittest.TestCase):
                     reads.append(kwargs)
                     return [SimpleNamespace(name=text) for text in texts]
 
-                task = SimpleNamespace(ocr=ocr, sleep=sleeps.append,
+                task = SimpleNamespace(config={}, ocr=ocr, sleep=sleeps.append,
                                        info_set=lambda key, value: info.__setitem__(key, value),
                                        log_info=lambda *a, **k: None,
                                        _daily_points_read_valid=True)

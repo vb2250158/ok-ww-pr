@@ -57,3 +57,7 @@ Validation is synthetic and offline: `TestFirstAccountConfirmation.py` executes 
 real method AST while replacing OS/UI responses, and `TestScheduleSupport.py`
 checks the existing scheduling flow. No real login, account selection, farming,
 reward verification or installed acceptance is claimed by these tests.
+
+## Title-screen recognition
+
+Recheck the three unique high-confidence controls on a fresh frame before opening the account picker. Match the OCR logo variant `呜潮` only within its logo bounds and the exit-icon reading `G` only within (0.93, 0.13)–(0.97, 0.18). An unknown overlay or ambiguous account selection stops entry. The original OCR fixtures are exercised by `tests/TestTitleLoggedOutEntry.py`.
