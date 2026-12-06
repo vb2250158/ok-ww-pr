@@ -19,6 +19,13 @@ class TestCombatCheck(TaskTestCase):
     task_class = AutoCombatTask
     config = config
 
+    def setUp(self):
+        super().setUp()
+        # Combat assertions run without the application's translation service.
+        translator = patch.object(AutoCombatTask, 'tr', new=lambda _task, message: message)
+        translator.start()
+        self.addCleanup(translator.stop)
+
     def test_in_combat_check(self):
         self.task.ensure_levitator = return_true
         self.task.do_reset_to_false()
