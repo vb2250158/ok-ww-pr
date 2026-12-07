@@ -112,7 +112,15 @@ class PartialFailureTests(unittest.TestCase):
         task.run_additional_tasks = lambda: task.actions.append('additional')
         task.sleep = lambda seconds: None
         task.log_info = lambda *args, **kwargs: None
-        task.run.__func__.__globals__.update(ADDITIONAL_TASKS='additional', AUTO_FARM_NIGHTMARE_NEST='nest')
+        task.tr = lambda text: text
+        source = Path(__file__).parents[1] / 'src/task/DailyTask.py'
+        native = ast.parse(source.read_text(encoding='utf8'))
+        names = {'ADDITIONAL_TASKS', 'AUTO_FARM_NIGHTMARE_NEST', 'CULTIVATION_TARGET', 'USE_ECHO_BOX_FOR_DAILY'}
+        constants = {target.id: ast.literal_eval(node.value)
+                     for node in native.body if isinstance(node, ast.Assign)
+                     for target in node.targets if isinstance(target, ast.Name) and target.id in names}
+        self.assertEqual(constants.keys(), names)
+        task.run.__func__.__globals__.update(constants)
         self.assertIsNone(task.run())
         self.assertEqual(task.actions, ['main', 'daily', 'mail', 'pass', 'additional'])
 
