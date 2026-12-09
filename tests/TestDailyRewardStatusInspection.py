@@ -1,7 +1,7 @@
 """Exercise the source inspection entry with inert IO and its shipped template."""
 import ast
 from pathlib import Path
-from types import SimpleNamespace
+from types import MethodType, SimpleNamespace
 import unittest
 
 import cv2
@@ -10,18 +10,45 @@ import numpy as np
 from tests.TestDailyProgressInspection import DailyHarness, MultiAccountHarness, INSPECTION_ONLY, INSPECTION_ACCOUNT, REWARD_STATUS_ONLY
 
 
-def inspection_method():
+def daily_methods(*names):
     path = Path(__file__).parents[1] / 'src/task/DailyTask.py'
     tree = ast.parse(path.read_text(encoding='utf-8'))
     cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == 'DailyTask')
-    method = next(node for node in cls.body if isinstance(node, ast.FunctionDef) and node.name == 'inspect_daily_reward_status')
+    methods = [node for node in cls.body if isinstance(node, ast.FunctionDef) and node.name in names]
+    assert len(methods) == len(names)
     scope = {'Path': Path, 'cv2': cv2, '__file__': str(path),
              'DAILY_REWARD_CHECK_CENTERS': (0.392, 0.525, 0.659, 0.792, 0.925)}
-    exec(compile(ast.Module(body=[method], type_ignores=[]), str(path), 'exec'), scope)
-    return scope['inspect_daily_reward_status']
+    exec(compile(ast.Module(body=methods, type_ignores=[]), str(path), 'exec'), scope)
+    return scope
+
+
+def inspection_method():
+    methods = daily_methods('inspect_daily_reward_status', 'match_daily_reward_claimed')
+    def inspect(task):
+        task.match_daily_reward_claimed = MethodType(methods['match_daily_reward_claimed'], task)
+        return methods['inspect_daily_reward_status'](task)
+    return inspect
 
 
 class TestDailyRewardStatusInspection(unittest.TestCase):
+    def test_claim_observes_after_click_and_always_returns_to_main(self):
+        methods = daily_methods('claim_daily', 'on_daily_reward_claim_attempted')
+        for error in (None, RuntimeError("observer unavailable")):
+            with self.subTest(error=error):
+                calls = []
+                def boundary():
+                    calls.append("observe")
+                    if error is not None:
+                        raise error
+                task = SimpleNamespace(info_set=lambda *args: None, log_info=lambda *args: None,
+                    openF2Book=lambda *args: calls.append("guide"), box_of_screen=lambda *args: args,
+                    find_one=lambda *args, **kwargs: True, tr=lambda text: text,
+                    click=lambda *args, **kwargs: calls.append(("claim", args)),
+                    ensure_main=lambda **kwargs: calls.append("main"), on_daily_reward_claim_attempted=boundary)
+                self.assertIsNone(methods['claim_daily'](task))
+                self.assertEqual(calls, ["guide", ("claim", (0.930, 0.882)), "observe", "main"])
+                self.assertIsNone(methods['on_daily_reward_claim_attempted'](object()))
+
     def test_reward_mode_never_enters_claim_or_farming_path(self):
         task = DailyHarness(True)
         task.config = {REWARD_STATUS_ONLY: True}

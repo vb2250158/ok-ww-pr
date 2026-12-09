@@ -461,7 +461,14 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
         _, reward_ready = self.open_daily()
         if not ((self._daily_points_read_valid and reward_ready) or self._repeated_above_threshold):
             return False
-        frame = self.frame
+        if not self.match_daily_reward_claimed(self.frame):
+            return False
+        self.info_set('daily reward status', 'all five rewards already claimed')
+        return True
+
+    def match_daily_reward_claimed(self, frame):
+        if frame is None:
+            return False
         template_path = Path(__file__).with_name('resources') / 'daily_reward_claimed_check.png'
         template = cv2.imread(str(template_path))
         if template is None:
@@ -473,7 +480,6 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
             if not self.find_one('daily_reward_claimed_check', threshold=0.95, template=template, frame=frame,
                                  box=self.box_of_screen(center - 0.027, 0.85, center + 0.027, 0.915)):
                 return False
-        self.info_set('daily reward status', 'all five rewards already claimed')
         return True
 
     def open_daily(self):
@@ -553,7 +559,14 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
             self.click(0.885, 0.250, after_sleep=2)
         self.log_info(self.tr('claim daily reward via  coordinate'))
         self.click(0.930, 0.882, after_sleep=1)
+        try:
+            self.on_daily_reward_claim_attempted()
+        except Exception as error:
+            self.log_info(f'Daily reward observer failed: {type(error).__name__}')
         self.ensure_main(time_out=10)
+
+    def on_daily_reward_claim_attempted(self):
+        """Optional observer boundary after the claim input and before returning to the main screen."""
 
     def claim_mail(self):
         self.info_set('current task', 'claim mail')
