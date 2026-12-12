@@ -127,6 +127,7 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
         self.logged_in = False
         self.ensure_main(time_out=180)
         self.leave_realm_after_login()
+        self.redeem_codes_once()
 
         if self.config.get(CURRENT_STATE_INSPECTION, False):
             readable = self.inspect_current_state()

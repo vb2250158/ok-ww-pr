@@ -9,14 +9,13 @@ requires-python = ">=3.11"
 dependencies = [
     "dulwich==1.2.21",
     "mcp==2.3.0",
-    "ok-script[ocr,qt] @ git+https://github.com/vb2250158/ok-script.git@0f40ff84d15ea9d5958fd9f3ba0f94a0c69eb2be",
+    "ok-script[ocr,qt] @ git+https://github.com/vb2250158/ok-script.git@bb55e72568717b82b8a79d2576bb0b8e740c3748",
     "ok-pyside-minimal==6.12.0.post2",
     "onnxocr-ppocrv6>=0.0.1",
+    "ok-opencv-minimal==5.1.0.95",
     "OpenCC==1.2.0",
-    "openvino",
-    "opencv-python",
-    "playwright",
-    "pyappify[standalone]>=1.0.21"
+    "openvino-minimal==2026.5.1",
+    "pyappify[standalone]>=1.0.28"
 ]
 
 [project.optional-dependencies]
@@ -28,5 +27,5 @@ docs = [
     "mkdocs-material>=9.5,<10",
 ]
 web-test = [
-    "ok-script @ git+https://github.com/vb2250158/ok-script.git@0f40ff84d15ea9d5958fd9f3ba0f94a0c69eb2be",
+    "ok-script @ git+https://github.com/vb2250158/ok-script.git@bb55e72568717b82b8a79d2576bb0b8e740c3748",
 ]
