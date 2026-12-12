@@ -54,6 +54,14 @@ class DailyHarness:
     def ensure_main(self, **kwargs):
         self.calls.append('main')
 
+    def leave_realm_after_login(self):
+        # Upstream run() now calls this before inspection; no claim side effect, so no call marker.
+        return None
+
+    def redeem_codes_once(self):
+        # Redemption happens earlier in the chain; keep the inspection call trace unchanged.
+        return None
+
     def open_daily(self):
         self.calls.append('inspect')
         self._daily_points_read_valid = self.ready

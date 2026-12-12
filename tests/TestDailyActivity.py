@@ -8,6 +8,7 @@ from src.task.DailyTask import DailyTask
 class TestDailyActivity(unittest.TestCase):
     def setUp(self):
         self.task = object.__new__(DailyTask)
+        self.task.config = {}
         self.task.tr = str
         self.task.log_info = Mock()
         self.task.openF2Book = Mock()
