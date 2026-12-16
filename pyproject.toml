@@ -15,13 +15,14 @@ dependencies = [
     "ok-opencv-minimal==5.1.0.95",
     "OpenCC==1.2.0",
     "openvino-minimal==2026.5.1",
-    "pyappify[standalone]>=1.0.28"
+    "pyappify[standalone]==1.0.29"
 ]
 
 [project.optional-dependencies]
 dev = [
     "polib",
     "pytest",
+    "PyYAML==6.0.3",
 ]
 docs = [
     "mkdocs-material>=9.5,<10",
