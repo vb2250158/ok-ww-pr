@@ -68,7 +68,7 @@ ok-pyside-minimal==6.12.0.post2
     # via
     #   ok-script
     #   ok-ww (pyproject.toml)
-ok-script[ocr,qt] @ git+https://github.com/vb2250158/ok-script.git@bb55e72568717b82b8a79d2576bb0b8e740c3748
+ok-script[ocr,qt] @ git+https://github.com/vb2250158/ok-script.git@f973bcff4727ad36c62d8cd31a7a38f9aa5f060b
     # via ok-ww (pyproject.toml)
 onnxocr-ppocrv6==0.0.1
     # via
@@ -88,7 +88,7 @@ psutil==7.2.2
     # via
     #   ok-script
     #   pycaw
-pyappify[standalone]==1.0.29
+pyappify[standalone]==1.0.30
     # via
     #   ok-script
     #   ok-ww (pyproject.toml)
