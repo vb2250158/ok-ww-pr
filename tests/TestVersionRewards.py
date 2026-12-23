@@ -25,6 +25,7 @@ class TestVersionRewards(unittest.TestCase):
         executor.global_config.get_config.return_value = {}
         self.task = task = DailyTask(executor, None)
         task.config = {}
+        task.tr = str
         for name in ('click', 'ocr', 'send_key', 'back', 'ensure_main', 'info_set', 'log_info', 'log_warning',
                      'leave_realm_after_login', 'redeem_codes_once', 'sleep', 'claim_daily', 'claim_battle_pass'):
             setattr(task, name, Mock())
@@ -34,6 +35,31 @@ class TestVersionRewards(unittest.TestCase):
     def run_daily(self):
         with patch.object(WWOneTimeTask, 'run'), patch.object(og, 'my_app', Mock()):
             self.task.run()
+
+    def test_inspection_skips_version_rewards_mail_and_redemption(self):
+        from src.task.DailyTask import (
+            BATTLE_PASS_STATUS_INSPECTION_ONLY, CURRENT_STATE_INSPECTION,
+            DAILY_PROGRESS_INSPECTION_ONLY, DAILY_REWARD_STATUS_INSPECTION_ONLY,
+        )
+        task = self.task
+        task.claim_version_rewards = Mock()
+        task.claim_mail = Mock()
+        for mode, helper in (
+            (CURRENT_STATE_INSPECTION, 'inspect_current_state'),
+            (DAILY_PROGRESS_INSPECTION_ONLY, 'inspect_daily_progress'),
+            (DAILY_REWARD_STATUS_INSPECTION_ONLY, 'inspect_daily_reward_status'),
+            (BATTLE_PASS_STATUS_INSPECTION_ONLY, 'inspect_battle_pass_status'),
+        ):
+            with self.subTest(mode=mode):
+                task.config = {mode: True, CLAIM_VERSION_REWARDS: True}
+                inspect = Mock(return_value=True)
+                setattr(task, helper, inspect)
+                self.run_daily()
+                inspect.assert_called_once_with()
+                for action in (task.leave_realm_after_login, task.redeem_codes_once,
+                               task.claim_version_rewards, task.claim_mail, task.claim_daily,
+                               task.claim_battle_pass, task.send_key, task.click):
+                    action.assert_not_called()
 
     def test_default_and_existing_configs_check_every_start_even_if_daily_is_complete(self):
         task = self.task

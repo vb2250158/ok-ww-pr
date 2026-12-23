@@ -59,6 +59,18 @@ class TestUpdateRestart(unittest.TestCase):
         self.assertEqual(self.now, 80 + game_launcher.RESTART_GRACE)
         self.controller.start_device.assert_called_once_with()
 
+    def test_missing_restart_never_launches_when_startup_is_disabled(self):
+        self.controller.start_exe = False
+        self.assertFalse(self.restart())
+        self.assertEqual(self.now, game_launcher.RESTART_GRACE)
+        self.controller.start_device.assert_not_called()
+
+    def test_disabled_startup_still_accepts_a_game_that_restarted_itself(self):
+        self.controller.start_exe = False
+        self.window.capture_target_signature = (11,)
+        self.assertTrue(self.restart())
+        self.controller.start_device.assert_not_called()
+
     def test_process_appearing_during_last_refresh_prevents_launch(self):
         def refresh(current):
             self.pids = {2}

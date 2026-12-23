@@ -81,6 +81,9 @@ def wait_for_update_restart(task, old_hwnd):
                 task.executor.check_enabled()
                 if task.exit_is_set():
                     return False
+                if not controller.start_exe:
+                    logger.warning('Game closed after update; automatic startup is disabled')
+                    return False
                 logger.warning(f'No game process or window for {now - absent_since:.1f}s, starting game once')
                 return controller.start_device()
             absent_since = None

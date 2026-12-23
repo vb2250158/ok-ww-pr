@@ -65,6 +65,7 @@ def make_task(*, selected=(A, B), visible=(B, OTHER, A), current=B, mode='combo'
     def enable(): mouse.enabled=True; task.trace.append(('mouse-enable',))
     mouse.disable, mouse.enable = disable, enable
     task.mouse = mouse
+    task.hwnd = SimpleNamespace(is_child_session=False)
     task.executor = SimpleNamespace(get_task_by_class=lambda cls:mouse)
     task.get_task_by_class = lambda cls:SimpleNamespace(config=task.daily_config)
     task.tr = lambda message:message
@@ -316,6 +317,39 @@ class TestFirstAccountConfirmation(unittest.TestCase):
         task.run()
         self.assertEqual([x['actualDisplay'] for x in task.daily_calls],[B,A])
         self.assertEqual(task.config['Saved Accounts'],[B,A])
+
+    def test_child_session_leaves_login_to_client_after_rechecking_selected_account(self):
+        task, _ = make_task(selected=(A,), mode="ocr")
+        task.hwnd.is_child_session = True
+        wait_for_world = task.ensure_main
+
+        def ensure_main(**kwargs):
+            if task.location == "login":
+                self.assertEqual(task.display, A)
+                task.location = "logging-in"
+            wait_for_world(**kwargs)
+
+        task.ensure_main = ensure_main
+        task.run()
+        self.assertNotIn(("click", "login"), task.trace)
+        self.assertEqual([call["observedIdentity"] for call in task.daily_calls], [A])
+        self.assertTrue(task.daily_calls[0]["inWorld"])
+
+    def test_child_session_selection_change_cannot_start_daily(self):
+        task, ns = make_task(selected=(A,), mode="ocr", failure="reverted")
+        task.hwnd.is_child_session = True
+        with self.assertRaisesRegex(ns["WaitFailedException"], "account_selection_unconfirmed"):
+            task.run()
+        self.assertNotIn(("click", "login"), task.trace)
+        self.assertEqual(task.daily_calls, [])
+
+    def test_child_session_missing_account_dropdown_does_not_guess(self):
+        task, ns = make_task(selected=(A,), mode="ocr", failure="login_button_missing")
+        task.hwnd.is_child_session = True
+        with self.assertRaisesRegex(ns["WaitFailedException"], "account_not_available"):
+            task.run()
+        self.assertNotIn(("click", "login"), task.trace)
+        self.assertEqual(task.daily_calls, [])
 
 
 if __name__ == '__main__':

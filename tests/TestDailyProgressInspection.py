@@ -30,6 +30,7 @@ def run_method(filename, classname):
              'DAILY_REWARD_STATUS_INSPECTION_ONLY': REWARD_STATUS_ONLY,
              'BATTLE_PASS_STATUS_INSPECTION_ONLY': BATTLE_PASS_STATUS_ONLY,
              'CURRENT_STATE_INSPECTION': CURRENT_STATE_INSPECTION,
+             'CLAIM_VERSION_REWARDS': 'Claim Version Rewards',
              'configured_budget': configured_budget,
              'ADDITIONAL_TASKS': 'Additional Tasks to Run After Daily Task',
              'AUTO_FARM_NIGHTMARE_NEST': 'Auto Farm all Nightmare Nest',
@@ -55,12 +56,16 @@ class DailyHarness:
         self.calls.append('main')
 
     def leave_realm_after_login(self):
-        # Upstream run() now calls this before inspection; no claim side effect, so no call marker.
-        return None
+        if self.readonly_inspection:
+            raise AssertionError('Inspection must not leave a realm')
 
     def redeem_codes_once(self):
-        # Redemption happens earlier in the chain; keep the inspection call trace unchanged.
-        return None
+        if self.readonly_inspection:
+            raise AssertionError('Inspection must not redeem codes')
+
+    def claim_version_rewards(self):
+        if self.readonly_inspection:
+            raise AssertionError('Inspection must not claim event gifts or mail')
 
     def open_daily(self):
         self.calls.append('inspect')

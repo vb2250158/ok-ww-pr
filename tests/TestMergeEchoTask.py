@@ -216,7 +216,7 @@ class TestDailyMergeEchoTask(unittest.TestCase):
             daily_task.run()
 
         self.assertEqual(actions.mock_calls, [
-            call.farm_tacet(daily=True, used_stamina=0, config=daily_task.config),
+            call.farm_tacet(daily=True, used_stamina=0, config=daily_task.config, budget=None),
             *expected_order,
         ])
 
@@ -370,6 +370,7 @@ class TestDailyMergeEchoTask(unittest.TestCase):
     def test_daily_stops_before_initialization_when_additional_config_is_invalid(self):
         daily_task = DailyTask.__new__(DailyTask)
         daily_task.tr = str
+        daily_task.config = {}
         daily_task.validate_additional_tasks = Mock(side_effect=Exception('invalid additional task config'))
         daily_task.ensure_main = Mock()
 
