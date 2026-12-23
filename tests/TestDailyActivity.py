@@ -64,7 +64,7 @@ class TestBattlePass(unittest.TestCase):
         self.task.in_world = Mock(return_value=False)
         self.task.ocr = Mock(return_value=[SimpleNamespace(name='10')])
 
-    def browser(self, entries=('先约电台',), level='10', terminal_stays=False):
+    def browser(self, entries=('先约电台',), level='58', terminal_stays=False, title='先约电台'):
         self.task._executor.device_manager.get_preferred_device.return_value = {'device': 'browser'}
         capture = Mock()
         capture.run_in_loop.side_effect = asyncio.run
@@ -73,9 +73,15 @@ class TestBattlePass(unittest.TestCase):
         self.task._executor.interaction = BrowserInteraction(capture)
         self.task.find_one = Mock(side_effect=lambda *_: terminal_stays or not capture.page.mouse.click.called)
 
-        def read(x, *args, match):
-            labels = entries if x == 0.40 else [level]
-            return [Box(1370, 300, 120, 40, name=name) for name in labels if match.search(name)]
+        def read(x, y, right, bottom, match=None, **kwargs):
+            if match is None:
+                return []
+            if x == 0.40:
+                return [Box(1370, 300, 120, 40, name=name) for name in entries if match.search(name)]
+            # Browser at 1920x1080. The old level crop only saw the XP fraction.
+            markers = [(160, 70, title), (307, 233, level), (542, 210, '200/1000')]
+            return [Box(px, py, 1, 1, name=name) for px, py, name in markers
+                    if x < px / 1920 < right and y < py / 1080 < bottom and match.search(name)]
 
         self.task.ocr = Mock(side_effect=read)
         return capture.page
@@ -88,6 +94,10 @@ class TestBattlePass(unittest.TestCase):
         page.keyboard.up.assert_not_awaited()
         self.assertEqual((1430, 205), page.mouse.click.await_args_list[0].args)
         self.assertEqual(5, page.mouse.click.await_count)
+        # Title and level before claiming, after returning to the tab, and after the final claim.
+        self.assertEqual([c.args[0] for c in self.task.ocr.call_args_list if c.kwargs.get('match')],
+                         [0.40, 0.048, 0.12, 0.048, 0.12, 0.048, 0.12])
+        self.task.ensure_main.assert_called_once()
 
     def test_browser_world_hud_blocks_reward_clicks_even_with_numbers(self):
         page = self.browser()
@@ -105,7 +115,8 @@ class TestBattlePass(unittest.TestCase):
             page.mouse.click.assert_not_awaited()
 
     def test_browser_checks_terminal_exit_and_level(self):
-        for options in (dict(terminal_stays=True), dict(level='123456789'), dict(level='10/100'), dict(level='')):
+        for options in (dict(terminal_stays=True), dict(title='终端'), dict(title=''),
+                        dict(level='123456789'), dict(level='10/100'), dict(level='')):
             page = self.browser(**options)
             self.assertFalse(self.task.claim_battle_pass())
             page.mouse.click.assert_awaited_once()
@@ -129,6 +140,62 @@ class TestBattlePass(unittest.TestCase):
         self.assertEqual(5, interaction.click.call_count)
         interaction.send_key_up.assert_called_once_with('alt')
         self.assertNotIn('post_action', self.task.wait_until.call_args.kwargs)
+
+    def test_reward_popup_requires_both_exact_buttons_and_reward_heading(self):
+        title = Box(920, 255, 80, 40, name='获得')
+        unlock = Box(580, 950, 130, 50, name='立即解锁')
+        confirm = Box(1240, 950, 70, 50, name='确定')
+        for screen in ([], [title, confirm], [unlock, confirm], [title, unlock],
+                       [title, unlock, confirm, confirm],
+                       [title, unlock, Box(1240, 950, 70, 50, name='确定购买')],
+                       [title, unlock, Box(740, 950, 70, 50, name='确定')],
+                       [title, Box(1190, 950, 130, 50, name='立即解锁'), confirm],
+                       [Box(920, 255, 80, 40, name='解锁确认'), unlock, confirm],
+                       [title, unlock, confirm, Box(800, 440, 150, 30, name='消耗星声')]):
+            with self.subTest(screen=screen):
+                self.task.ocr.return_value = screen
+                self.assertIsNone(self.task._battle_pass_reward_confirm())
+
+    def test_delayed_reward_confirmed_once_before_return_to_world(self):
+        task = self.task
+        task._open_battle_pass = Mock(return_value=True)
+        task.click_relative = Mock()
+        task.click = Mock()
+        confirm = Box(1240, 950, 70, 50, name='确定')
+        popup = [Box(920, 255, 80, 40, name='获得'), Box(580, 950, 130, 50, name='立即解锁'), confirm]
+        task.ocr.side_effect = [[], [], popup, popup, []]
+        task.battle_pass_open = Mock(side_effect=[True, False, True])
+
+        def poll(condition, **kwargs):
+            return any(condition() for _ in range(4))
+
+        task.wait_until.side_effect = poll
+        self.assertTrue(task.claim_battle_pass())
+        task.click.assert_called_once_with(confirm, after_sleep=0.5)
+        task.ensure_main.assert_called_once()
+        self.assertEqual(task.click_relative.call_count, 4)
+
+    def test_stuck_reward_does_not_repeat_confirmation_or_report_success(self):
+        task = self.task
+        task._open_battle_pass = Mock(return_value=True)
+        task.click_relative = Mock()
+        task.click = Mock()
+        button = Box(1240, 950, 70, 50, name='确定')
+        task._battle_pass_reward_confirm = Mock(side_effect=[None, button, button, button])
+        task.wait_until.side_effect = lambda condition, **kwargs: any(condition() for _ in range(3))
+        self.assertFalse(task.claim_battle_pass())
+        task.click.assert_called_once_with(button, after_sleep=0.5)
+        task.log_warning.assert_called_once()
+
+    def test_unverified_page_blocks_next_claim_and_reports_failure(self):
+        task = self.task
+        task._open_battle_pass = Mock(return_value=True)
+        task.click_relative = Mock()
+        task.ocr.return_value = []
+        self.assertFalse(task.claim_battle_pass())
+        self.assertEqual(task.click_relative.call_count, 3)
+        task.log_warning.assert_called_once()
+        task.ensure_main.assert_called_once()
 
     def test_pc_interruption_releases_alt_before_any_click(self):
         interaction = self.task._executor.interaction
