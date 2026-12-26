@@ -11,19 +11,13 @@ from ok.task.exceptions import TaskDisabledException, WaitFailedException
 from src.task.DailyTask import DailyTask, DAILY_PROGRESS_INSPECTION_ONLY, DAILY_PROGRESS_INSPECTION_ACCOUNT, DAILY_REWARD_STATUS_INSPECTION_ONLY, BATTLE_PASS_STATUS_INSPECTION_ONLY
 from src.task.WWOneTimeTask import WWOneTimeTask
 from src.task.BaseCombatTask import BaseCombatTask
-from src.task.BaseWWTask import LOGIN_TEXTS
+from src.task.BaseWWTask import CONTINUE_PROMPT_PATTERN, LOGIN_TEXTS
 from src.task.MouseResetTask import MouseResetTask
 from src.task.task_icons import task_icon
 from src.task.StaminaBudget import CURRENT_STATE_INSPECTION
 
 account_pattern = re.compile(r'\*\*\*\*')
 SAVED_ACCOUNTS = 'Saved Accounts'
-CONTINUE_PROMPT_PATTERN = re.compile(
-    r'点击(?:任意)?空白处(?:继续|关闭)|點擊(?:任意)?空白處(?:繼續|關閉)|'
-    r'(?:click|tap)\s+(?:anywhere|(?:the\s+)?blank\s+(?:area|space))\s+to\s+(?:continue|close)|'
-    r'(?:click|tap)\s+to\s+continue',
-    re.IGNORECASE,
-)
 PER_ACCOUNT_CONFIGURATION = 'Per-account Configuration'
 ACCOUNT_CONFIGURATION = 'Account Configuration'
 
