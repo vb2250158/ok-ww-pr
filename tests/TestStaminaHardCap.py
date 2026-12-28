@@ -3,6 +3,7 @@ import ast
 from pathlib import Path
 from types import SimpleNamespace as NS
 import unittest
+from unittest.mock import Mock
 
 from src.task.StaminaBudget import StaminaBudget, configured_budget, read_current_stamina, read_daily_consumption
 
@@ -126,6 +127,29 @@ class TestStaminaHardCap(unittest.TestCase):
         for value in (-1, True, '60', 10001):
             with self.assertRaises(ValueError):
                 StaminaBudget(value)
+
+    def test_tacet_budget_checks_current_waveplates_before_entry(self):
+        run = method('TacetTask.py', 'TacetTask', 'farm_tacet')
+        for custom_entry in (False, True):
+            for limit, current, expected in ((60, 0, 0), (60, 60, 60), (None, 0, 60)):
+                with self.subTest(custom_entry=custom_entry, limit=limit, current=current):
+                    task = Mock(stamina_once=60)
+                    task.get_current_stamina_strict.return_value = current
+                    task.get_stamina.return_value = (0, 120, 120)
+                    task.use_stamina.return_value = (False, 60)
+                    budget = StaminaBudget(limit) if limit is not None else None
+                    spent = run(task, config={}, budget=budget, open_entry=task.open_entry if custom_entry else None,
+                                enter_tacet=task.enter_tacet)
+                    self.assertEqual(spent, expected)
+                    self.assertEqual(task.get_stamina.call_count, int(limit is None))
+                    self.assertEqual(task.get_current_stamina_strict.call_count, int(limit is not None))
+                    if expected:
+                        task.enter_tacet.assert_called_once_with()
+                        task.use_stamina.assert_called_once_with(once=60, must_use=0, budget=budget)
+                    else:
+                        task.enter_tacet.assert_not_called()
+                        task.use_stamina.assert_not_called()
+                        task.not_enough_stamina.assert_called_once_with()
 
     def test_domain_death_recovery_keeps_same_remaining_object(self):
         run = method('DomainTask.py', 'DomainTask', 'farm_domain_with_recovery_loop')

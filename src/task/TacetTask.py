@@ -86,18 +86,16 @@ class TacetTask(WWOneTimeTask, BaseCombatTask):
             self.sleep(1)
             if open_entry is None:
                 self.openF2Book("gray_book_boss")
-                current, back_up, total = self.get_stamina()
-                if current == -1:
-                    self.click_relative(0.04, 0.4, after_sleep=1)
-                    current, back_up, total = self.get_stamina()
             else:
                 open_entry()
-                current, back_up, total = self.get_stamina()
-            # YeYu local: budget mode re-reads the strict value so a configured cap
-            # is honoured even when the caller opened the page itself.
             if budget is not None:
-                current = total = self.get_current_stamina_strict()
-                current, back_up, total = self.get_stamina()
+                # Backup waveplates are not spendable until they have been converted.
+                total = self.get_current_stamina_strict()
+            else:
+                current, _, total = self.get_stamina()
+                if open_entry is None and current == -1:
+                    self.click_relative(0.04, 0.4, after_sleep=1)
+                    _, _, total = self.get_stamina()
             if total < self.stamina_once:
                 self.not_enough_stamina()
                 return stamina_spent
