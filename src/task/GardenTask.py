@@ -1,4 +1,5 @@
 import re
+from time import monotonic
 
 
 from ok import Logger, run_task
@@ -42,13 +43,14 @@ class GardenTask(WWOneTimeTask, BaseWWTask):
             return
         self.click(0.246, 0.486, after_sleep=1)
         garden_loops = 0
-        while True:
+        deadline = monotonic() + 1800
+        while monotonic() < deadline:
             garden_loops += 1
-            # 周常打满时页面不再显示进度条，循环内的 break 永远不成立；
-            # 每 30 次迭代复查一次完成状态，命中就退出，避免无限翻日。
-            if garden_loops % 30 == 0 and self.is_weekly_garden_completed():
-                self.log_info(self.tr('Garden weekly target reached; stopping loop'))
-                break
+            # The guide may be off screen during play. Only a verified cap can end the loop.
+            # If the result page is present, use its strict score check below.
+            if garden_loops % 30 == 0 and not self.find_one('a_garden_restart'):
+                if self._garden_status(self._weekly_garden_texts(), guide=True) is True:
+                    break
             self.sleep(0.1)
             target = self.find_best_garden_feature()
             self.sleep(0.2)
@@ -106,9 +108,11 @@ class GardenTask(WWOneTimeTask, BaseWWTask):
                             self.click(0.927, 0.893, after_sleep=2)
                             self.click(0.927, 0.893, after_sleep=1)
                         break
-                    else:
+                    elif monotonic() < deadline:
                         self.click(garden_restart, after_sleep=1)
                 self.sleep(0.2)
+        else:
+            raise RuntimeError('garden_progress_unverified: weekly run timed out')
         self.log_info(self.tr('Garden task completed; limit reached'), notify=True)
 
     def open_garden_weekly_page(self):
@@ -118,10 +122,13 @@ class GardenTask(WWOneTimeTask, BaseWWTask):
         self.click(0.927, 0.893, after_sleep=3)
         self.click(0.927, 0.893, after_sleep=2)
 
-    def is_weekly_garden_completed(self):
+    def _weekly_garden_texts(self):
         current = self.ocr(0.102, 0.793, 0.284, 0.956)
         self.log_info(self.tr('Garden current: {current}').format(current=current))
-        return self.is_garden_done(current, guide=True)
+        return current
+
+    def is_weekly_garden_completed(self):
+        return self.is_garden_done(self._weekly_garden_texts(), guide=True)
 
     def is_garden_done(self, texts, *, guide=False):
         done = self._garden_status(texts, guide=guide)

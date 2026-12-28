@@ -61,6 +61,66 @@ class TestGardenProgress(unittest.TestCase):
                 with self.subTest(labels=labels, guide=guide):
                     self.assertIsNone(self.task._garden_status(labels, guide=guide))
 
+    def idle_garden(self):
+        t = self.task
+        t.ensure_main = Mock()
+        t.open_garden_weekly_page = Mock()
+        t.sleep = Mock()
+        t.click = Mock()
+        t.find_best_garden_feature = Mock(side_effect=[None] * 90)
+        t.find_one = Mock(return_value=None)
+        return t
+
+    @patch.object(WWOneTimeTask, 'run')
+    def test_missing_mid_game_scores_wait_for_a_verified_cap(self, _startup):
+        t = self.idle_garden()
+        t.ocr.side_effect = [['120', '游历值'], [], ['6000'], ['6000', '游历值']]
+        t.run()
+        self.assertEqual(t.find_best_garden_feature.call_count, 89)
+        t.click.assert_called_once_with(0.246, 0.486, after_sleep=1)
+        self.assertEqual(sum(bool(c.kwargs.get('notify')) for c in t.log_info.call_args_list), 1)
+
+    @patch.object(WWOneTimeTask, 'run')
+    def test_unreadable_result_at_probe_still_stops_without_restart(self, _startup):
+        t = self.idle_garden()
+        # The result appears on iteration 30, while the guide region still shows a cap.
+        t.find_one.side_effect = [None] * (29 * 2) + ['restart', 'restart', 'back']
+
+        def read(left, *_):
+            if left == 0.373:
+                return []
+            return ['6000' if t.find_best_garden_feature.call_count else '120', '游历值']
+
+        t.ocr.side_effect = read
+        with self.assertRaisesRegex(RuntimeError, 'Failed to read'):
+            t.run()
+        self.assertEqual(t.find_best_garden_feature.call_count, 30)
+        t.click.assert_called_once_with(0.246, 0.486, after_sleep=1)
+        self.assertFalse(any(c.kwargs.get('notify') for c in t.log_info.call_args_list))
+
+    @patch.object(WWOneTimeTask, 'run')
+    def test_stale_progress_times_out_without_claiming_completion(self, _startup):
+        t = self.idle_garden()
+        t.ocr.return_value = ['120', '游历值']
+        with patch('src.task.GardenTask.monotonic', create=True,
+                   side_effect=lambda: 60 * t.find_best_garden_feature.call_count):
+            with self.assertRaisesRegex(RuntimeError, 'garden_progress_unverified'):
+                t.run()
+        self.assertEqual(t.find_best_garden_feature.call_count, 30)
+        t.click.assert_called_once_with(0.246, 0.486, after_sleep=1)
+        self.assertFalse(any(c.kwargs.get('notify') for c in t.log_info.call_args_list))
+
+    @patch.object(WWOneTimeTask, 'run')
+    def test_timeout_during_settlement_does_not_start_another_game(self, _startup):
+        t = self.idle_garden()
+        t.find_one.side_effect = ['restart', 'back']
+        t.ocr.side_effect = [['120', '游历值'], ['240/6000']]
+        with patch('src.task.GardenTask.monotonic', create=True, side_effect=[0, 1799, 1800, 1801]):
+            with self.assertRaisesRegex(RuntimeError, 'garden_progress_unverified'):
+                t.run()
+        t.click.assert_called_once_with(0.246, 0.486, after_sleep=1)
+        self.assertFalse(any(c.kwargs.get('notify') for c in t.log_info.call_args_list))
+
     @patch.object(WWOneTimeTask, 'run')
     def test_unknown_scores_never_start_or_restart_a_run(self, _startup):
         t = self.task
