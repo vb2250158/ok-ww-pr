@@ -38,6 +38,10 @@ class TestTacetDeathReentry(unittest.TestCase):
 
     def make_task(self, deaths):
         task = TacetTask.__new__(TacetTask)
+        # Exercise the numeric F2 route on a non-Chinese client after revival.
+        task._executor = Mock()
+        task._executor.device_manager.hwnd_window.hwnd_title = 'Wuthering Waves'
+        task.is_browser = Mock(return_value=False)
         task.stamina_once = 60
         task.tr = str
         task.teleports = []
@@ -51,7 +55,12 @@ class TestTacetDeathReentry(unittest.TestCase):
         task.get_stamina = lambda: (120, 0, 120)
         task.teleport_to_tacet = lambda index: task.teleports.append(index)
         task.has_claim_stamina = lambda: True
-        task.use_stamina = lambda once, must_use: (False, once)
+
+        def use_stamina(once, must_use, *, budget):
+            self.assertIsNone(budget)
+            return False, once
+
+        task.use_stamina = use_stamina
         task.log_info = lambda message, **kwargs: task.logs.append(message)
         return task
 

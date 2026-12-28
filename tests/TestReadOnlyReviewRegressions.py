@@ -16,7 +16,13 @@ FILES = ['BaseWWTask.py', 'DailyTask.py', 'DomainTask.py', 'ForgeryTask.py',
 
 def method(file, owner, name, **env):
     path = SOURCE / 'src/task' / file
-    cls = next(n for n in ast.parse(path.read_text(encoding='utf-8-sig')).body
+    tree = ast.parse(path.read_text(encoding='utf-8-sig'))
+    # Keep the entry timeout in sync without importing the live UI or login handler.
+    if owner == 'BaseWWTask' and name == 'ensure_main':
+        timeout = next(n for n in tree.body if isinstance(n, ast.Assign)
+                       and any(isinstance(t, ast.Name) and t.id == 'LOGIN_TIMEOUT' for t in n.targets))
+        env['LOGIN_TIMEOUT'] = ast.literal_eval(timeout.value)
+    cls = next(n for n in tree.body
                if isinstance(n, ast.ClassDef) and n.name == owner)
     node = next(n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == name)
     exec(compile(ast.Module(body=[node], type_ignores=[]), str(path), 'exec'), env)
@@ -87,12 +93,30 @@ class ExtraReplay(unittest.TestCase):
                 TRACE[route] = dict(actions=task.actions,reserved=budget.reserved,combats=task.combats)
 
     def test_tacet_real_methods_preserve_budget_after_death(self):
+        for lang in ('en_US', 'zh_CN'):
+            with self.subTest(game_lang=lang):
+                self._verify_tacet_budget(lang)
+
+    def _verify_tacet_budget(self, lang):
         task = Probe()
         task.stamina_once = 60
         task.openF2Book = lambda *a: None
         task.get_stamina = lambda: (240,999,1239)
         task.open_boss_book = lambda *a: None
-        task.teleport_to_tacet = lambda *a: task.actions.append('teleport')
+        task.game_lang = lang
+        task.width, task.height = 1920, 1080
+        guide = types.SimpleNamespace(TACET='Which Tacet Suppression to Farm')
+        task.config[guide.TACET] = 3
+
+        def enter(number):
+            self.assertEqual(number, 3 if lang == 'zh_CN' else 2)
+            task.actions.append('teleport')
+            return True
+
+        if lang == 'zh_CN':
+            task._enter_guide_target = enter
+        else:
+            task.teleport_to_tacet = enter
         task.click_team_challenge = lambda: None
         task.has_claim_stamina = lambda: True
         task.click_relative = lambda *a,**k: None
@@ -100,12 +124,13 @@ class ExtraReplay(unittest.TestCase):
         bind(task,'BaseWWTask.py','BaseWWTask','use_stamina')
         bind(task,'TacetTask.py','TacetTask','clear_tacet_and_reach_reward',WaitFailedException=TimeoutError)
         task.rechallenge_tacet = lambda: task.actions.append('rechallenge')
-        bind(task,'TacetTask.py','TacetTask','farm_tacet',CharRevivedException=Dead)
+        bind(task,'TacetTask.py','TacetTask','farm_tacet',CharRevivedException=Dead, guide=guide)
         budget = Budget(180)
         task.farm_tacet(daily=True,used_stamina=0,config=task.config,budget=budget)
         self.assertEqual([a[1] for a in task.actions if isinstance(a,tuple)],[120,60])
         self.assertEqual(budget.reserved,180)
         self.assertEqual(task.combats,3)
+        self.assertEqual(task.actions.count('teleport'), 2)
         TRACE['TacetTask'] = dict(actions=task.actions,reserved=budget.reserved,combats=task.combats)
 
     def test_exception_after_click_retains_reservation_with_partial_budget(self):
@@ -125,6 +150,7 @@ class ExtraReplay(unittest.TestCase):
     def test_daily_entry_passes_one_configured_budget_without_deriving_must_use(self):
         modes = dict(CURRENT_STATE_INSPECTION='current',DAILY_PROGRESS_INSPECTION_ONLY='progress',
                      DAILY_REWARD_STATUS_INSPECTION_ONLY='reward',BATTLE_PASS_STATUS_INSPECTION_ONLY='pass',
+                     CLAIM_VERSION_REWARDS='Claim Version Rewards',
                      ADDITIONAL_TASKS='extra',AUTO_FARM_NIGHTMARE_NEST='nightmare', CULTIVATION_TARGET='cultivation', USE_ECHO_BOX_FOR_DAILY='Use Echo Box for Daily Echo')
         for route,name in [('tacet','farm_tacet'),('forgery','farm_forgery'),('simulation','farm_simulation')]:
             seen=[]
@@ -134,6 +160,8 @@ class ExtraReplay(unittest.TestCase):
             task.validate_additional_tasks=lambda:None
             task.ensure_main=lambda **k:None
             task.open_daily=lambda:(120,False)
+            task.leave_realm_after_login = task.redeem_codes_once = task.claim_version_rewards = lambda: None
+            task.log_warning = lambda *a, **k: None
             task.claim_daily=task.claim_mail=task.claim_battle_pass=task.run_additional_tasks=lambda:None
             def farm(**kwargs): seen.append(kwargs); return 1
             task.get_task_by_class=lambda cls:types.SimpleNamespace(**{name:farm})
