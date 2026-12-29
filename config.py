@@ -10,6 +10,8 @@ from src.task.redeem_codes import codes_active
 from src.task.task_icons import task_icon
 
 version = "dev"
+_redeem_task = ["src.task.RedeemCodeTask", "RedeemCodeTask"]
+_codes_active = codes_active()
 
 
 def _find_most_recently_run_pc_exe():
@@ -313,8 +315,7 @@ config = {
     'version': version,
     'onetime_tasks': [  # tasks to execute
         ["src.task.DailyTask", "DailyTask"],
-        # Listed only until the hard-coded codes expire.
-        *([["src.task.RedeemCodeTask", "RedeemCodeTask"]] if codes_active() else []),
+        *([_redeem_task] if _codes_active else []),
         ["src.task.FarmEchoTask", "FarmEchoTask"],
         ["src.task.NightmareNestTask", "NightmareNestTask"],
         ["src.task.TacetTask", "TacetTask"],
@@ -327,6 +328,10 @@ config = {
         ["src.task.EnhanceEchoTask", "EnhanceEchoTask"],
         ["src.task.ChangeEchoTask", "ChangeEchoTask"],
         ["src.task.GardenTask", "GardenTask"],
+        # Preserve both historical -t orders. After expiry the hidden, inactive
+        # redemption entry keeps an old Garden number from starting the story.
+        *([] if _codes_active else [_redeem_task]),
+        ["src.task.MainQuestTask", "MainQuestTask"],
         # ["src.task.DiagnosisTask", "DiagnosisTask"],
     ], 'trigger_tasks': [
         ["src.task.AutoCombatTask", "AutoCombatTask"],

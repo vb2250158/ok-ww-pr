@@ -20,6 +20,7 @@ class RedeemCodeTask(WWOneTimeTask, BaseWWTask):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = "🎁 4.0 Livestream Code Redemption"
+        self.visible = codes_active()
         self.icon = task_icon('settings')
         self.group_name = 'Daily Activities'
         self.group_icon = task_icon('category-daily')
@@ -28,6 +29,9 @@ class RedeemCodeTask(WWOneTimeTask, BaseWWTask):
                             'until the codes expire.')
 
     def run(self):
+        if not self.visible or not codes_active():
+            self.log_info(self.tr('Redemption codes have expired'), notify=True)
+            return False
         WWOneTimeTask.run(self)
         self.ensure_main(time_out=180)
         self.redeem_all(claim_mail=True)
