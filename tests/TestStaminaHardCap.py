@@ -133,7 +133,7 @@ class TestStaminaHardCap(unittest.TestCase):
         for custom_entry in (False, True):
             for limit, current, expected in ((60, 0, 0), (60, 60, 60), (None, 0, 60)):
                 with self.subTest(custom_entry=custom_entry, limit=limit, current=current):
-                    task = Mock(stamina_once=60)
+                    task = Mock(stamina_once=60, mac_foreground=False)
                     task.get_current_stamina_strict.return_value = current
                     task.get_stamina.return_value = (0, 120, 120)
                     task.use_stamina.return_value = (False, 60)

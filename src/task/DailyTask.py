@@ -141,6 +141,11 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
         self.readonly_inspection = any(self.config.get(mode, False) for mode in (
             DAILY_PROGRESS_INSPECTION_ONLY, DAILY_REWARD_STATUS_INSPECTION_ONLY,
             BATTLE_PASS_STATUS_INSPECTION_ONLY, CURRENT_STATE_INSPECTION))
+        if getattr(self, 'mac_foreground', False):
+            if self.readonly_inspection:
+                raise ValueError('Use the Mac status command for read-only inspection')
+            from src.macos_daily import run_daily
+            return run_daily(self, budget=budget)
         self.validate_additional_tasks()
 
         WWOneTimeTask.run(self)
@@ -183,6 +188,9 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
         farm_all_nests = AUTO_FARM_NIGHTMARE_NEST in additional_tasks
         cultivation_task = None
         if target == CULTIVATION_TARGET:
+            if need_stamina and budget is not None:
+                # Keep the limit even if the original target falls back to Tacet.
+                budget.maximum = min(budget.maximum, 180 - used_stamina)
             # Check the game language, independent of the OK-WW interface language.
             simplified = self.game_lang == 'zh_CN'
             if simplified:
@@ -211,7 +219,7 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
                 tacet_farmed = spent > 0
             elif target == CULTIVATION_TARGET:
                 try:
-                    spent = cultivation_task.farm_cultivation(daily=True, used_stamina=used_stamina)
+                    spent = cultivation_task.farm_cultivation(daily=True, used_stamina=used_stamina, budget=budget)
                     tacet_farmed = spent > 0
                 except TaskDisabledException:
                     raise

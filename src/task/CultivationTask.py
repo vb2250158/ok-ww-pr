@@ -10,6 +10,7 @@ from ok import CannotFindException, TaskDisabledException, WaitFailedException
 from src.task.BaseCombatTask import NotInCombatException
 from src.task.DomainTask import DomainTask
 from src.task.NightmareNestTask import NestTarget, NightmareNestTask
+from src.task.StaminaBudget import StaminaBudget
 from src.task.TacetTask import TacetTask
 from src.task.task_icons import task_icon
 
@@ -432,7 +433,7 @@ class CultivationTask(DomainTask):
                 self.tr('Claim costs {cost} Waveplates, expected {expected}. Stopped.').format(
                     cost=claim_cost, expected=self.COST))
 
-    def claim_reward(self):
+    def claim_reward(self, budget=None):
         for _ in range(2):
             if self.has_claim_stamina():
                 break
@@ -446,10 +447,16 @@ class CultivationTask(DomainTask):
                 break
         if not self.has_claim_stamina():
             raise CultivationError(self.tr('Claim dialog did not open. Stopped. Check the reward chest.'))
-        before = self.read_current_stamina()
+        if budget is None:
+            before = self.read_current_stamina()
+        else:
+            before = self.read_stable(self.get_current_stamina_strict, self.tr('Current Waveplates'))
         if before < self.COST:
             self.send_key('esc', after_sleep=0.5)
             raise CultivationError(self.tr('Waveplates below {cost}. Claim cancelled.').format(cost=self.COST))
+        # This dialog always claims one copy. A missing result must not release the reservation.
+        if budget is not None and budget.reserve(self.COST, self.COST) != self.COST:
+            raise CultivationError(self.tr('Waveplate budget from the task start is used up'))
         self.confirm_single_claim()
         # 确认后只等待领取结果，避免延迟到账时重复扣费。
         if not self.wait_until(self.result_buttons, time_out=15):
@@ -569,8 +576,10 @@ class CultivationTask(DomainTask):
         self.update_goals(inventory)
         return remaining, unreadable_amount is None
 
-    def farm(self, stamina):
+    def farm(self, stamina, budget=None):
         # 上限只限制消耗；完成状态始终以领取后的实际库存为准。
+        if budget is not None:
+            stamina = min(stamina, budget.remaining)
         max_claims = stamina // self.COST
         pending = self.pending_materials()
         for material_type in self.MATERIALS:
@@ -616,7 +625,7 @@ class CultivationTask(DomainTask):
                             return
                         self.enter_challenge(material_type)
                 self.collect_optional_echo()
-                before = self.claim_reward()
+                before = self.claim_reward(budget=budget)
                 remaining, on_result_screen = self.verify_claim(material_type, before)
                 self.info_incr('used stamina', self.COST)
                 self._material_claims += 1
@@ -658,7 +667,7 @@ class CultivationTask(DomainTask):
             text = compact_text(label.name)
             cy = label.center()[1]
             y_anchor = label.y
-            if text.endswith('无音区') and len(text) > 3:
+            if re.fullmatch(r'.+无音区I?', text):
                 kind = 'tacet'
             elif text.endswith('聚落') and len(text) > 2 and not text.startswith('产出'):
                 kind = 'nightmare'  # OCR may read 梦魇 as 梦魔, so match the suffix only
@@ -676,7 +685,7 @@ class CultivationTask(DomainTask):
                     continue
                 next_box = min(continuations, key=lambda b: b.y - label.y)
                 merged = text + compact_text(next_box.name)
-                if merged.endswith('无音区'):
+                if re.fullmatch(r'.+无音区I?', merged):
                     kind = 'tacet'
                 elif merged.endswith('聚落') and not merged.startswith('产出'):
                     kind = 'nightmare'
@@ -740,7 +749,7 @@ class CultivationTask(DomainTask):
         self.ensure_main(time_out=30)
         return True
 
-    def farm_tacet_row(self, daily=False, used_stamina=0):
+    def farm_tacet_row(self, daily=False, used_stamina=0, budget=None):
         row = self.find_echo_row('tacet')
         if row is None:
             self.log_info(self.tr('No echo set Tacet Suppression on the cultivation page'))
@@ -753,7 +762,7 @@ class CultivationTask(DomainTask):
         self.log_info(self.tr('Farm echo set Tacet Suppression {name}').format(name=row.name))
         tacet = self.get_task_by_class(TacetTask)
         spent = tacet.farm_tacet(daily=daily, used_stamina=used_stamina, config=tacet.config,
-                                 open_entry=self.open_cultivation,
+                                 budget=budget, open_entry=self.open_cultivation,
                                  enter_tacet=lambda: self.enter_echo_row('tacet'))
         self.info_incr('used stamina', spent)
         self.info_set(self.tr('Stop Reason'), self.tr('Waveplates used on echo set Tacet Suppression'))
@@ -762,7 +771,7 @@ class CultivationTask(DomainTask):
 
     # ---- Entry points ----
 
-    def farm_materials(self, daily=False):
+    def farm_materials(self, daily=False, budget=None):
         """Spend Waveplates on unmet Ascension/Skill rows. Returns Waveplates spent."""
         self._material_claims = 0
         self.open_cultivation()
@@ -777,11 +786,14 @@ class CultivationTask(DomainTask):
             self.info_set(self.tr('Stop Reason'), self.tr('Waveplates below {cost}').format(cost=self.COST))
             self.ensure_main(time_out=30)
             return 0
-        self.farm(stamina)
+        if isinstance(budget, int):
+            # Keep the original standalone numeric limit accepted by the Mac task.
+            budget = StaminaBudget(budget)
+        self.farm(stamina, budget=budget)
         self.leave_challenge()
         return self._material_claims * self.COST
 
-    def farm_cultivation(self, daily=False, used_stamina=0):
+    def farm_cultivation(self, daily=False, used_stamina=0, budget=None):
         """Nightmare Nest (free), then material rows, then Tacet with what is left.
 
         Returns Waveplates spent. Raises after leaving any challenge when a step fails.
@@ -798,12 +810,20 @@ class CultivationTask(DomainTask):
                 return 0
             if self.nightmare_enabled():
                 self.farm_nightmare_row()
+            if daily and self.mac_foreground:
+                if budget is None:
+                    budget = StaminaBudget(180 - used_stamina)
+                else:
+                    budget.maximum = min(budget.maximum, 180 - used_stamina)
+            if budget is not None and budget.remaining < self.COST:
+                return 0
             spent = 0
             if self.enabled_materials():
-                spent += self.farm_materials(daily=daily)
+                spent += self.farm_materials(daily=daily, budget=budget)
             # Tacet only gets Waveplates once no material row can use them.
-            if self.tacet_enabled() and not self.pending_materials():
-                spent += self.farm_tacet_row(daily=daily, used_stamina=used_stamina + spent)
+            if (self.tacet_enabled() and not self.pending_materials()
+                    and (budget is None or budget.remaining >= self.COST)):
+                spent += self.farm_tacet_row(daily=daily, used_stamina=used_stamina + spent, budget=budget)
             return spent
         except TaskDisabledException:
             raise

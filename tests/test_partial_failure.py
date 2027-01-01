@@ -103,7 +103,10 @@ class PartialFailureTests(unittest.TestCase):
 
     def test_ordinary_daily_still_returns_none(self):
         task = self.daily()
-        task.config = {}
+        task.config = {'Claim Version Rewards': False}
+        task.leave_realm_after_login = lambda: task.actions.append('world')
+        task.redeem_codes_once = lambda: task.actions.append('codes')
+        task.log_warning = lambda *args, **kwargs: None
         task.support_tasks = ['tacet']
         task.open_daily = lambda: (180, True)
         task.claim_daily = lambda: task.actions.append('daily')
@@ -115,14 +118,14 @@ class PartialFailureTests(unittest.TestCase):
         task.tr = lambda text: text
         source = Path(__file__).parents[1] / 'src/task/DailyTask.py'
         native = ast.parse(source.read_text(encoding='utf8'))
-        names = {'ADDITIONAL_TASKS', 'AUTO_FARM_NIGHTMARE_NEST', 'CULTIVATION_TARGET', 'USE_ECHO_BOX_FOR_DAILY'}
+        names = {'CLAIM_VERSION_REWARDS', 'ADDITIONAL_TASKS', 'AUTO_FARM_NIGHTMARE_NEST', 'CULTIVATION_TARGET', 'USE_ECHO_BOX_FOR_DAILY'}
         constants = {target.id: ast.literal_eval(node.value)
                      for node in native.body if isinstance(node, ast.Assign)
                      for target in node.targets if isinstance(target, ast.Name) and target.id in names}
         self.assertEqual(constants.keys(), names)
         task.run.__func__.__globals__.update(constants)
         self.assertIsNone(task.run())
-        self.assertEqual(task.actions, ['main', 'daily', 'mail', 'pass', 'additional'])
+        self.assertEqual(task.actions, ['main', 'world', 'codes', 'daily', 'mail', 'pass', 'additional'])
 
     def test_other_inspection_false_results_are_not_reinterpreted(self):
         for mode, name in zip(MODES[:3], ('inspect_daily_progress', 'inspect_daily_reward_status',
@@ -147,6 +150,7 @@ class PartialFailureTests(unittest.TestCase):
             with self.subTest(succeeds=succeeds):
                 multi, _ = make_task(inspection=MODES[3], inspection_target='qa****@example.test')
                 daily = self.daily(values)
+                daily.ensure_device_capabilities = lambda: daily.actions.append('capabilities')
                 daily.config['Daily Progress Inspection Account'] = 'qa****@example.test'
                 daily.info = {'original': True}
                 multi.get_task_by_class = lambda cls: daily
@@ -160,6 +164,7 @@ class PartialFailureTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, 'current_state_inspection_incomplete'):
                         multi.run()
                     self.assertEqual(multi.done_set, set())
+                self.assertEqual(daily.actions[0], 'capabilities')
                 self.assertEqual(daily.info, {'original': True})
 
 

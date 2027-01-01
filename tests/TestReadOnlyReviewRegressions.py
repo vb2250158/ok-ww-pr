@@ -42,6 +42,7 @@ class Dead(Exception): pass
 
 
 class Probe:
+    mac_foreground = False
     tr = staticmethod(str)
     def __init__(self):
         self.actions = []
@@ -122,6 +123,7 @@ class ExtraReplay(unittest.TestCase):
         task.click_relative = lambda *a,**k: None
         task.wait_click_skip_dialog_confirm = lambda: None
         bind(task,'BaseWWTask.py','BaseWWTask','use_stamina')
+        bind(task,'TacetTask.py','TacetTask','walk_to_tacet_reward',WaitFailedException=TimeoutError)
         bind(task,'TacetTask.py','TacetTask','clear_tacet_and_reach_reward',WaitFailedException=TimeoutError)
         task.rechallenge_tacet = lambda: task.actions.append('rechallenge')
         bind(task,'TacetTask.py','TacetTask','farm_tacet',CharRevivedException=Dead, guide=guide)

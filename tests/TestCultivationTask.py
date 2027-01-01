@@ -6,6 +6,7 @@ from ok import Box
 from src.task.BaseCombatTask import NotInCombatException
 from src.task.CultivationTask import CultivationError, CultivationTask, MaterialGoal, MaterialRow
 from src.task.DomainTask import DomainTask
+from src.task.StaminaBudget import SPEND_LIMIT, StaminaBudget
 
 
 class TestCultivationTask(unittest.TestCase):
@@ -55,7 +56,7 @@ class TestCultivationTask(unittest.TestCase):
         self.task.farm(181)
 
         self.task.combat_once.assert_called_once_with(wait_combat_time=30, target=True)
-        self.task.claim_reward.assert_called_once_with()
+        self.task.claim_reward.assert_called_once_with(budget=None)
         self.task.restart_challenge.assert_not_called()
         self.assertEqual(0, self.task.goals[0].missing)
         self.assertEqual(60, self.task.info['used stamina'])
@@ -606,7 +607,7 @@ class TestCultivationTask(unittest.TestCase):
         order = []
         self.task.farm_nightmare_row = Mock(side_effect=lambda: order.append('nightmare'))
 
-        def farm_materials(daily=False):
+        def farm_materials(daily=False, budget=None):
             order.append('materials')
             self.task.goals = [MaterialGoal('甲', 0 if pending else 5, 5, '共鸣者突破材料')]
             return 120
@@ -621,8 +622,74 @@ class TestCultivationTask(unittest.TestCase):
         spent = self.task.farm_cultivation(daily=True, used_stamina=30)
 
         self.assertEqual(['nightmare', 'materials', 'tacet'], order)
-        self.task.farm_tacet_row.assert_called_once_with(daily=True, used_stamina=150)
+        self.task.farm_tacet_row.assert_called_once_with(daily=True, used_stamina=150, budget=None)
         self.assertEqual(180, spent)
+
+    def test_capped_material_claim_does_not_allow_retry_after_timeout(self):
+        self.prepare_claim(results=False)
+        self.task.get_current_stamina_strict = Mock(return_value=240)
+        budget = StaminaBudget(60)
+        with self.assertRaisesRegex(CultivationError, 'Claim result not confirmed'):
+            self.task.claim_reward(budget=budget)
+        with self.assertRaisesRegex(CultivationError, 'budget'):
+            self.task.claim_reward(budget=budget)
+        self.task.confirm_single_claim.assert_called_once_with()
+        self.assertEqual(0, budget.remaining)
+
+    def test_reserved_balance_never_substitutes_for_unreadable_natural_waveplates(self):
+        self.prepare_claim(stamina=240)
+        self.task.get_current_stamina_strict = Mock(side_effect=ValueError('unreadable'))
+        budget = StaminaBudget(60)
+        with self.assertRaisesRegex(ValueError, 'unreadable'):
+            self.task.claim_reward(budget=budget)
+        self.task.confirm_single_claim.assert_not_called()
+        self.assertEqual(60, budget.remaining)
+
+    def test_zero_limit_still_allows_free_nightmare(self):
+        order = self.prepare_cultivation(pending=False)
+        self.assertEqual(0, self.task.farm_cultivation(daily=True, budget=StaminaBudget(0)))
+        self.assertEqual(['nightmare'], order)
+
+    def test_materials_and_tacet_share_one_daily_limit(self):
+        self.prepare_cultivation(pending=False)
+        budget = StaminaBudget(120)
+
+        def material(daily, budget):
+            self.assertTrue(daily)
+            return budget.reserve(60, 60)
+
+        self.task.farm_materials.side_effect = material
+        self.task.find_echo_row = Mock(return_value=SimpleNamespace(name='echo'))
+        self.task.farm_tacet_row = CultivationTask.farm_tacet_row.__get__(self.task)
+        tacet = Mock()
+        tacet.farm_tacet.side_effect = lambda **options: options['budget'].reserve(60, 240)
+        self.task.get_task_by_class = Mock(return_value=tacet)
+        self.task.ensure_main = Mock()
+        self.assertEqual(120, self.task.farm_cultivation(daily=True, used_stamina=60, budget=budget))
+        self.assertEqual(0, budget.remaining)
+        self.assertIs(budget, tacet.farm_tacet.call_args.kwargs['budget'])
+        self.assertEqual(120, tacet.farm_tacet.call_args.kwargs['used_stamina'])
+
+    def test_capped_material_farm_only_confirms_one_single_claim(self):
+        self.prepare_claim(stamina=240)
+        self.task.get_current_stamina_strict = Mock(return_value=240)
+        self.task.read_goals = Mock(return_value=[MaterialGoal('材料', 5, 28, '共鸣者突破材料')])
+        self.task.read_reward_inventory = Mock(return_value={'材料': 8})
+        self.task.read_remaining_stamina = Mock(return_value=180)
+        self.task.leave_challenge = Mock()
+        budget = StaminaBudget(60)
+        self.assertEqual(60, self.task.farm_materials(daily=True, budget=budget))
+        self.task.confirm_single_claim.assert_called_once_with()
+        self.assertEqual(0, budget.remaining)
+        self.task.restart_challenge.assert_not_called()
+
+    def test_standalone_numeric_material_limit_is_preserved(self):
+        self.prepare_claim(stamina=240)
+        self.task.read_goals = Mock(return_value=[MaterialGoal('材料', 5, 28, '共鸣者突破材料')])
+        self.task.leave_challenge = Mock()
+        self.assertEqual(0, self.task.farm_materials(daily=True, budget=0))
+        self.task.enter_challenge.assert_not_called()
+        self.task.confirm_single_claim.assert_not_called()
 
     def test_cultivation_skips_tacet_while_materials_still_need_stamina(self):
         order = self.prepare_cultivation(pending=True)
@@ -680,6 +747,26 @@ class TestDailyCultivationTarget(unittest.TestCase):
                 patch.object(DailyTask, 'game_lang', new_callable=PropertyMock, return_value=game_lang):
             daily.run()
 
+    def test_daily_cultivation_does_not_drop_zero_or_exceed_remaining_objective(self):
+        for cap in (0, 60, 180):
+            with self.subTest(cap=cap):
+                daily, cultivation, tacet, _ = self.make_daily(used=120)
+                daily.config[SPEND_LIMIT] = cap
+                cultivation.farm_cultivation.return_value = 0
+                self.run_daily(daily)
+                cultivation.farm_cultivation.assert_called_once()
+                budget = cultivation.farm_cultivation.call_args.kwargs['budget']
+                self.assertEqual(min(cap, 60), budget.remaining)
+                tacet.farm_tacet.assert_not_called()
+
+    def test_cultivation_fallback_does_not_exceed_the_daily_gap(self):
+        daily, cultivation, tacet, _ = self.make_daily(used=120)
+        daily.config[SPEND_LIMIT] = 180
+        tacet.farm_tacet.return_value = 60
+        self.run_daily(daily, game_lang='en_US')
+        cultivation.farm_cultivation.assert_not_called()
+        self.assertEqual(60, tacet.farm_tacet.call_args.kwargs['budget'].remaining)
+
     def test_cultivation_task_is_not_filtered_by_app_ui_locale(self):
         task = CultivationTask.__new__(CultivationTask)
         with patch('src.task.DomainTask.DomainTask.__init__', lambda self, *a, **kw: setattr(self, 'supported_languages', [])):
@@ -731,7 +818,7 @@ class TestDailyCultivationTarget(unittest.TestCase):
 
         self.run_daily(daily)
 
-        cultivation.farm_cultivation.assert_called_once_with(daily=True, used_stamina=30)
+        cultivation.farm_cultivation.assert_called_once_with(daily=True, used_stamina=30, budget=None)
         tacet.farm_tacet.assert_not_called()
         nightmare.run_capture_mode.assert_not_called()
         daily.claim_daily.assert_called_once_with()
