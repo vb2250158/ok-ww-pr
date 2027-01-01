@@ -9,7 +9,7 @@ requires-python = ">=3.11"
 dependencies = [
     "dulwich==1.2.21",
     "mcp==2.3.0",
-    "ok-script[ocr,qt] @ git+https://github.com/vb2250158/ok-script.git@60b33054f09ea9ea7360dc620d255223153c640f",
+    "ok-script[ocr,qt] @ git+https://github.com/vb2250158/ok-script.git@d6057150a44b6bd6f6587e490dcaf8bef401e5e4",
     "ok-pyside-minimal==6.12.0.post2",
     "onnxocr-ppocrv6>=0.0.1",
     "ok-opencv-minimal==5.1.0.95",
@@ -28,5 +28,5 @@ docs = [
     "mkdocs-material>=9.5,<10",
 ]
 web-test = [
-    "ok-script @ git+https://github.com/vb2250158/ok-script.git@60b33054f09ea9ea7360dc620d255223153c640f",
+    "ok-script @ git+https://github.com/vb2250158/ok-script.git@d6057150a44b6bd6f6587e490dcaf8bef401e5e4",
 ]

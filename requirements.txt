@@ -68,7 +68,7 @@ ok-pyside-minimal==6.12.0.post2
     # via
     #   ok-script
     #   ok-ww (pyproject.toml)
-ok-script[ocr,qt] @ git+https://github.com/vb2250158/ok-script.git@60b33054f09ea9ea7360dc620d255223153c640f
+ok-script[ocr,qt] @ git+https://github.com/vb2250158/ok-script.git@d6057150a44b6bd6f6587e490dcaf8bef401e5e4
     # via ok-ww (pyproject.toml)
 onnxocr-ppocrv6==0.0.1
     # via
