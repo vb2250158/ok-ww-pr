@@ -278,7 +278,7 @@ config = {
     },
     'supported_resolution': {
         'ratio': '16:9',
-        'resize_to': [(2560, 1440), (1920, 1080), (1600, 900), (1280, 720)],
+        'resize_to': [(3840, 2160), (2560, 1440), (1920, 1080), (1600, 900), (1280, 720)],
         'min_size': (1280, 720)
     },
     'links': {
@@ -332,6 +332,8 @@ config = {
         # redemption entry keeps an old Garden number from starting the story.
         *([] if _codes_active else [_redeem_task]),
         ["src.task.MainQuestTask", "MainQuestTask"],
+        # Keep existing -t numbers stable when adding manual events.
+        ["src.task.SquareUpTask", "SquareUpTask"],
         # ["src.task.DiagnosisTask", "DiagnosisTask"],
     ], 'trigger_tasks': [
         ["src.task.AutoCombatTask", "AutoCombatTask"],

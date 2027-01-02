@@ -16,7 +16,7 @@ class TestTaskRegistration(unittest.TestCase):
         with patch('src.task.redeem_codes.codes_active', return_value=active):
             return runpy.run_path(str(Path(__file__).parents[1] / 'config.py'))['config']
 
-    def test_main_quest_does_not_take_an_existing_number(self):
+    def test_new_manual_tasks_do_not_take_existing_numbers(self):
         # Before expiry Garden was 14. After expiry it was 13. An old -t 14
         # must not become a request to progress the story.
         for active in (True, False):
@@ -31,9 +31,10 @@ class TestTaskRegistration(unittest.TestCase):
                     'MultiAccountConfigTask', 'MergeEchoTask', 'EnhanceEchoTask',
                     'ChangeEchoTask', 'GardenTask',
                 ]
-                expected = previous + ([] if active else ['RedeemCodeTask']) + ['MainQuestTask']
+                expected = previous + ([] if active else ['RedeemCodeTask']) + ['MainQuestTask', 'SquareUpTask']
                 self.assertEqual(cfg['onetime_tasks'], [['src.task.' + name, name] for name in expected])
-                self.assertNotIn('MainQuestTask', [name for _, name in cfg['trigger_tasks']])
+                for name in ('MainQuestTask', 'SquareUpTask'):
+                    self.assertNotIn(name, [cls for _, cls in cfg['trigger_tasks']])
 
     def test_main_quest_requires_explicit_selection(self):
         executor = Mock(scene=None, debug=False)
@@ -54,7 +55,7 @@ class TestTaskRegistration(unittest.TestCase):
         for active_at_init in (True, False):
             with self.subTest(active_at_init=active_at_init):
                 with patch('src.task.RedeemCodeTask.codes_active', return_value=active_at_init):
-                    task = RedeemCodeTask(Mock(scene=None), None)
+                    task = RedeemCodeTask(Mock(scene=None), Mock(tr=str))
                 self.assertEqual(task.visible, active_at_init)
                 task.log_info = Mock()
                 task.ensure_main = Mock()
