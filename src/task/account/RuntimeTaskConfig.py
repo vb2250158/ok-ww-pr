@@ -1,6 +1,8 @@
 from contextlib import contextmanager
 from copy import deepcopy
 
+from src.task.StaminaBudget import SPEND_LIMIT, lower_limit
+
 
 class RuntimeTaskConfig(dict):
     """ConfigCard-compatible configuration that never writes to disk."""
@@ -32,6 +34,16 @@ def effective_config(task, saved):
     return RuntimeTaskConfig(values, task.default_config)
 
 
+def _execution_config(task, saved):
+    # Card previews and snapshots keep the saved preferences. Narrow only the active copy.
+    config = effective_config(task, saved)
+    if SPEND_LIMIT in task.default_config:
+        cap = lower_limit(getattr(task.config, 'waveplate_ceiling', None), task.config.get(SPEND_LIMIT),
+                          config.get(SPEND_LIMIT))
+        config.waveplate_ceiling = config[SPEND_LIMIT] = cap
+    return config
+
+
 @contextmanager
 def isolated_task_configs(tasks):
     """Protect nested task calls as well as the selected task's configuration.
@@ -42,7 +54,7 @@ def isolated_task_configs(tasks):
     originals = []
     try:
         for task in tasks:
-            runtime = effective_config(task, {})
+            runtime = _execution_config(task, {})
             originals.append((task, task.config))
             task.config = runtime
         yield
@@ -55,7 +67,7 @@ def isolated_task_configs(tasks):
 def account_task_config(task, saved):
     original = task.config
     try:
-        task.config = effective_config(task, saved)
+        task.config = _execution_config(task, saved)
         yield task.config
     finally:
         task.config = original

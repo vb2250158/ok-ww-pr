@@ -3,10 +3,6 @@ import os
 import re
 
 SPEND_LIMIT = 'Waveplate Spend Limit'
-# 命令行调用方（toolctl）用它注入本次体力上限：这个键在 default_config 里是 None，
-# Config.verify_config 会拿 type(default) 校验，int 永远不等于 NoneType，
-# 所以写进 configs/DailyTask.json 的任何整数下次启动都会被重置回 null。
-# 3.8 期间必须靠 0 关掉刷本（F2 变素材获取，刷本必崩），只能走环境变量这条路。
 SPEND_LIMIT_ENV = 'OK_WW_WAVEPLATE_LIMIT'
 CURRENT_STATE_INSPECTION = 'Current State Inspection Only'
 
@@ -66,7 +62,34 @@ class StaminaBudget:
         return cost
 
 
+def lower_limit(*values):
+    """An absent value inherits the other ceilings. An invalid one cannot authorize spending."""
+    caps = [value for value in values if value is not None]
+    if any(type(value) is not int or not 0 <= value <= 10000 for value in caps):
+        return 0
+    return min(caps, default=None)
+
+
+class WaveplateReader:
+    """JSON hook for both the daily file and saved account cards. Other keys keep ordinary JSON semantics."""
+
+    def __init__(self):
+        self.invalid = False
+
+    def __call__(self, pairs):
+        data = dict(pairs)
+        keys = [key for key, _ in pairs if ' '.join(key.split()).casefold() == SPEND_LIMIT.casefold()]
+        value = data.get(SPEND_LIMIT)
+        if keys and (keys != [SPEND_LIMIT] or value is not None and (type(value) is not int or not 0 <= value <= 10000)):
+            self.invalid = True
+            data[SPEND_LIMIT] = 0
+        return data
+
+
 def configured_budget(config):
     override = os.environ.get(SPEND_LIMIT_ENV, '').strip()
-    value = config.get(SPEND_LIMIT) if not override else int(override)
-    return None if value is None else StaminaBudget(value)
+    if override and not re.fullmatch(r'[0-9]+', override):
+        raise ValueError('waveplate_spend_limit_invalid')
+    cap = lower_limit(getattr(config, 'waveplate_ceiling', None), config.get(SPEND_LIMIT),
+                      int(override) if override else None)
+    return None if cap is None else StaminaBudget(cap)

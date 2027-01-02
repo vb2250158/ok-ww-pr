@@ -6,6 +6,7 @@ from datetime import datetime
 from pathlib import Path
 
 from ok import og
+from src.task.StaminaBudget import SPEND_LIMIT, WaveplateReader
 
 
 def _tr(message):
@@ -76,6 +77,24 @@ def validate_accounts(accounts, executor=None):
             raise ValueError(_tr('Task configuration for account {account} must be an object.').format(account=key))
 
 
+def _read_account_object(pairs):
+    values = WaveplateReader()(pairs)
+    keys = [key for key, _ in pairs]
+    if keys.count('accounts') > 1:
+        raise ValueError('Duplicate account list')
+    if 'account_key' in values:
+        if any(keys.count(field) > 1 for field in ('account_key', 'enabled', 'task')):
+            raise ValueError('Ambiguous account task')
+        if keys.count('config') > 1:
+            # JSON otherwise keeps only the last object, silently discarding a lower limit.
+            if values.get('task') != {'module': 'src.task.DailyTask', 'class': 'DailyTask'}:
+                raise ValueError('Ambiguous account configuration')
+            config = values.get('config')
+            if isinstance(config, dict):
+                config[SPEND_LIMIT] = 0
+    return values
+
+
 class MultiAccountConfigStore:
     def __init__(self, folder='configs'):
         self.path = Path(folder) / 'MultiAccountConfig.json'
@@ -109,8 +128,8 @@ class MultiAccountConfigStore:
     def load(self):
         if not self.path.exists():
             return []
-        with self.path.open(encoding='utf-8') as stream:
-            document = json.load(stream)
+        with self.path.open(encoding='utf-8-sig') as stream:
+            document = json.load(stream, object_pairs_hook=_read_account_object)
         if not isinstance(document, dict) or 'accounts' not in document:
             raise ValueError(_tr('Multi-account configuration is missing the accounts list.'))
         accounts = document['accounts']

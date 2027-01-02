@@ -1,3 +1,4 @@
+import json
 import re
 from pathlib import Path
 
@@ -5,9 +6,12 @@ import cv2
 
 
 from ok import Logger, TaskDisabledException
+from ok.util.config import Config
+from ok.util.file import get_relative_path
 from src.Labels import Labels
 from src.task import guide_targets as guide
-from src.task.StaminaBudget import SPEND_LIMIT, CURRENT_STATE_INSPECTION, configured_budget, read_daily_consumption
+from src.task.StaminaBudget import (SPEND_LIMIT, CURRENT_STATE_INSPECTION, StaminaBudget, WaveplateReader,
+                                    configured_budget, read_daily_consumption)
 from src.task.CultivationTask import CultivationTask
 from src.task.FarmEchoTask import FarmEchoTask
 from src.task.ForgeryTask import ForgeryTask
@@ -48,6 +52,36 @@ CHECK_IN_STATE = re.compile(r'^(?:[待已](?:签到|簽到|[领領]取)|Claimed|
 CLAIM_GIFT = re.compile(r'^(?:(?:免费|免費|全部|可)?[领領]取(?:[奖獎][励勵])?|Claim(?: All| Rewards?)?)$', re.I)
 GIFT_RESTRICTIONS = re.compile(r'购买|購買|消耗|充值|自选|自選|兑换|兌換|purchase|spend|select one|exchange', re.I)
 REWARD_POPUP = re.compile(r'^(?:获得|獲得|获得物品|獲得物品|获得奖励|獲得獎勵|Items Obtained|Rewards Obtained)$', re.I)
+
+
+class _DailyConfig(Config):
+    """Read once before SDK type coercion, retaining malformed files for manual repair."""
+
+    def __init__(self, name, default, validator):
+        self.default = default
+        self.validator = validator
+        self.config_file = get_relative_path(self.config_folder, f'{name}.json')
+        reader = WaveplateReader()
+        try:
+            with open(self.config_file, encoding='utf-8-sig') as stream:
+                current = json.load(stream, object_pairs_hook=reader)
+        except FileNotFoundError:
+            current = {}
+        except (OSError, ValueError, RecursionError):
+            current = None
+        if not isinstance(current, dict):
+            current = {SPEND_LIMIT: 0}
+            reader.invalid = True
+        self.waveplate_ceiling = current.get(SPEND_LIMIT)
+        self.read_only = reader.invalid
+        # Use an integer validation default for this load only. Keep the user-facing default nullable.
+        schema = default if self.waveplate_ceiling is None else {**default, SPEND_LIMIT: 0}
+        if self.verify_config(current, schema):
+            self.save_file()
+
+    def save_file(self):
+        if not self.read_only:
+            super().save_file()
 
 
 class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
@@ -126,12 +160,19 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
         self.add_exit_after_config()
         self.description = "Login, claim monthly card, farm echo, and claim daily reward"
 
+    def load_config(self):
+        self.config = _DailyConfig(type(self).__name__, self.default_config, validator=self.validate)
+
     def post_init(self):
         super().post_init()
         guide.install_target_editor(self)
 
     def run(self):
-        budget = configured_budget(self.config)
+        try:
+            budget = configured_budget(self.config)
+        except ValueError:
+            self.log_warning(self.tr('Invalid waveplate limit. Skipping stamina farming.'))
+            budget = StaminaBudget(0)
         if sum(bool(self.config.get(mode, False)) for mode in (
                 DAILY_PROGRESS_INSPECTION_ONLY, DAILY_REWARD_STATUS_INSPECTION_ONLY,
                 BATTLE_PASS_STATUS_INSPECTION_ONLY, CURRENT_STATE_INSPECTION)) > 1:
@@ -182,7 +223,7 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
             self.claim_version_rewards()
 
         used_stamina, daily_reward_ready = self.open_daily()
-        need_stamina = not daily_reward_ready and used_stamina < 180
+        need_stamina = not daily_reward_ready and used_stamina < 180 and (budget is None or budget.remaining > 0)
         target = self.config.get('Which to Farm', self.support_tasks[0])
         additional_tasks = self.config.get(ADDITIONAL_TASKS) or []
         farm_all_nests = AUTO_FARM_NIGHTMARE_NEST in additional_tasks
